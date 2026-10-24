@@ -1,0 +1,19 @@
+{
+  "providers": [
+    {
+      "type": "ttf",
+      "file": "smartphone:figtree-700.ttf",
+      "size": 9.5,
+      "oversample": 6,
+      "shift": [
+        0,
+        1.2
+      ],
+      "skip": ""
+    },
+    {
+      "type": "reference",
+      "id": "minecraft:default"
+    }
+  ]
+}

@@ -23,6 +23,12 @@ public class ParkourCourseApp extends PhoneApp {
     }
 
     @Override
+    public java.util.function.Supplier<PhoneApp> reopener() {
+        S2C.ParkourCourse c = course;
+        return () -> new ParkourCourseApp(c);
+    }
+
+    @Override
     public String id() {
         return "parkour";
     }
@@ -32,13 +38,12 @@ public class ParkourCourseApp extends PhoneApp {
         header(col, Component.literal(course.display()), null);
         if (!requested) {
             requested = true;
-            ClientPhoneState.parkourBoard = null;
             ClientPlayNetworking.send(new C2S.ParkourBoardRequest(course.name()));
         }
         ParkourApp.inviteBanner(col, w);
         col.addChild(new UiKit.Label(Component.translatable("smartphone.parkour.app.start", course.x(), course.y(), course.z()),
                 UiKit.TEXT_2, w).scale(0.85f));
-        S2C.ParkourBoard board = ClientPhoneState.parkourBoard;
+        S2C.ParkourBoard board = ClientPhoneState.parkourBoards.get(course.name());
         if (board != null && board.course().equals(course.name())) {
             col.addChild(new UiKit.Label(Component.translatable("smartphone.parkour.app.mine", ParkourApp.time(board.myBest()),
                     board.myRank() > 0 ? "#" + board.myRank() : "-", board.myRuns(), board.myWins()), UiKit.TEXT, w));

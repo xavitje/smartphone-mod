@@ -130,6 +130,9 @@ public class CctvCameraBlockEntity extends BlockEntity {
     }
 
     // client-side prediction for the person steering the camera
+    /** Set by the client: true for the camera it is steering right now (or just let go of). */
+    public static java.util.function.Predicate<net.minecraft.core.BlockPos> clientSteering = p -> false;
+
     public void setViewClient(float y, float p) {
         yaw = clampYaw(y);
         pitch = Mth.clamp(p, minPitch(), maxPitch());
@@ -148,8 +151,11 @@ public class CctvCameraBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
-        yaw = input.getFloatOr("Yaw", 0);
-        pitch = input.getFloatOr("Pitch", 0);
+        // While this client is steering the camera, the server's copy lags behind; don't let it pull the view back.
+        if (!(level != null && level.isClientSide() && clientSteering.test(worldPosition))) {
+            yaw = input.getFloatOr("Yaw", 0);
+            pitch = input.getFloatOr("Pitch", 0);
+        }
         name = input.getStringOr("CamName", "");
         viewers = input.getIntOr("Viewers", 0);
         owner = input.read("Owner", UUIDUtil.CODEC).orElse(null);

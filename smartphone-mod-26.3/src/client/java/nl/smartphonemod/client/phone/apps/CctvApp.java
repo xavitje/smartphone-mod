@@ -19,6 +19,7 @@ import java.util.List;
 public class CctvApp extends PhoneApp {
     private boolean requested;
     private S2C.CctvCamera renaming;
+    private boolean editAlways;
     private int tab;
 
     @Override
@@ -69,23 +70,30 @@ public class CctvApp extends PhoneApp {
             if (!c.sameDim()) {
                 status = Component.translatable("smartphone.cctv.app.other_dim");
                 color = UiKit.TEXT_3;
-            } else if (!c.online()) {
+            } else if (!c.online() && c.always()) {
                 status = Component.translatable("smartphone.cctv.app.offline");
                 color = UiKit.TEXT_3;
             } else if (c.viewers() > 0) {
                 status = Component.translatable("smartphone.cctv.app.watching", c.viewers());
                 color = UiKit.RED;
-            } else {
-                status = Component.translatable("smartphone.cctv.app.online");
+            } else if (c.always()) {
+                status = Component.translatableWithFallback("smartphone.cctv.app.always_on", "altijd aan");
                 color = UiKit.GREEN;
+            } else if (c.active()) {
+                status = Component.translatableWithFallback("smartphone.cctv.app.motion_on", "beweging · neemt op");
+                color = UiKit.GREEN;
+            } else {
+                status = Component.translatableWithFallback("smartphone.cctv.app.motion_idle", "beweging · slaapt");
+                color = UiKit.TEXT_2;
             }
-            Component sub = Component.literal(c.pos().getX() + ", " + c.pos().getY() + ", " + c.pos().getZ() + " · ").append(status);
-            boolean usable = c.sameDim() && c.online();
+            Component sub = status.copy().append(" · " + c.pos().getX() + ", " + c.pos().getY() + ", " + c.pos().getZ());
+            boolean usable = c.sameDim(); // a sleeping camera's chunk is loaded when you start watching
             UiKit.ListRow row = new UiKit.ListRow(leading, Component.literal(c.name()), sub, Component.literal(usable ? "▶" : ""),
                     color, usable ? () -> ClientPlayNetworking.send(new C2S.CctvView(c.dimension(), c.pos())) : null);
-            if (ClientPhoneState.cctvManage && c.online()) {
-                row.button(Component.literal("✎"), UiKit.BLUE, () -> {
+            if (ClientPhoneState.cctvManage && c.sameDim()) {
+                row.button(Component.literal("⚙"), UiKit.BLUE, () -> {
                     renaming = c;
+                    editAlways = c.always();
                     fields.put("cam_name", c.name().startsWith("Camera ") ? "" : c.name());
                     phone.refresh();
                 });
@@ -118,10 +126,20 @@ public class CctvApp extends PhoneApp {
     }
 
     private void buildRename(LinearLayout col) {
-        header(col, Component.translatable("smartphone.cctv.app.rename"), null);
+        header(col, Component.translatableWithFallback("smartphone.cctv.app.settings", "Camera-instellingen"), null);
         col.addChild(new UiKit.Label(Component.literal(renaming.pos().getX() + ", " + renaming.pos().getY() + ", " + renaming.pos().getZ()),
                 UiKit.TEXT_2, w));
         col.addChild(field("cam_name", w, Component.translatable("smartphone.cctv.app.name_hint"), 24, this::saveName));
+        col.addChild(new UiKit.Label(Component.translatableWithFallback("smartphone.cctv.app.mode", "Wanneer actief"), UiKit.TEXT_2, w).scale(0.85f));
+        col.addChild(new UiKit.Segmented(w, List.of(Component.translatableWithFallback("smartphone.cctv.app.mode_motion", "Beweging"),
+                Component.translatableWithFallback("smartphone.cctv.app.mode_always", "Altijd aan")), editAlways ? 1 : 0, i -> {
+            editAlways = i == 1;
+            phone.refresh();
+        }));
+        col.addChild(new UiKit.Label(editAlways
+                ? Component.translatableWithFallback("smartphone.cctv.app.mode_always_hint", "Houdt zijn chunk altijd geladen en neemt altijd de laatste 30 seconden op. Kost de server het meest.")
+                : Component.translatableWithFallback("smartphone.cctv.app.mode_motion_hint", "Wordt wakker als er een speler binnen 2 chunks is of iemand meekijkt. Terugspoelen toont de laatste beweging."),
+                UiKit.TEXT_3, w).scale(0.8f));
         LinearLayout row = LinearLayout.horizontal().spacing(4);
         int bw = (w - 4) / 2;
         row.addChild(new UiKit.Button(bw, 18, Component.translatable("smartphone.cctv.app.save"), UiKit.Style.FILLED, UiKit.BLUE, this::saveName));
@@ -135,8 +153,17 @@ public class CctvApp extends PhoneApp {
     private void saveName() {
         if (renaming == null) return;
         ClientPlayNetworking.send(new C2S.CctvRename(renaming.dimension(), renaming.pos(), text("cam_name")));
+        if (editAlways != renaming.always()) ClientPlayNetworking.send(new C2S.CctvMode(renaming.dimension(), renaming.pos(), editAlways));
         renaming = null;
         phone.refresh();
+    }
+
+    @Override
+    public boolean handleBack() {
+        if (renaming == null) return false;
+        renaming = null;
+        phone.refresh();
+        return true;
     }
 
     @Override

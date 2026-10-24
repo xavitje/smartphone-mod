@@ -33,6 +33,120 @@ public class StorageHubBlockEntity extends BlockEntity implements ExtendedMenuPr
     /** Set just before openMenu() for a remote (phone) session. */
     private transient boolean openingRemote;
 
+    // ------------------------------------------------------------------ live display (synced to clients)
+
+    /** One tile on the hub's display: an item type and how many of it the network holds. */
+    public record DisplayEntry(net.minecraft.world.item.ItemStack item, long count) {
+        public static final Codec<DisplayEntry> CODEC = com.mojang.serialization.codecs.RecordCodecBuilder.create(i -> i.group(
+                net.minecraft.world.item.ItemStack.CODEC.fieldOf("item").forGetter(DisplayEntry::item),
+                Codec.LONG.fieldOf("count").forGetter(DisplayEntry::count)).apply(i, DisplayEntry::new));
+    }
+
+    private java.util.List<DisplayEntry> display = java.util.List.of();
+    private int displayChests, displayFill;
+    /** Goes up each time the hub is opened through a phone; clients flash the light on top when it changes. */
+    private int remoteOpens;
+    private transient long nextRefresh;
+
+    public java.util.List<DisplayEntry> display() {
+        return display;
+    }
+
+    public int displayChests() {
+        return displayChests;
+    }
+
+    /** How full the network's slots are, 0-100. */
+    public int displayFill() {
+        return displayFill;
+    }
+
+    public int remoteOpens() {
+        return remoteOpens;
+    }
+
+    /** Server tick: refreshes the display every 5 seconds while a player is close enough to read it. */
+    public static void serverTick(net.minecraft.world.level.Level level, BlockPos pos, BlockState state, StorageHubBlockEntity hub) {
+        if (!(level instanceof ServerLevel serverLevel) || (level.getGameTime() + pos.hashCode()) % 20 != 0) return;
+        long now = System.currentTimeMillis();
+        if (now < hub.nextRefresh) return;
+        boolean near = false;
+        for (ServerPlayer p : serverLevel.players()) {
+            if (p.blockPosition().distSqr(pos) <= 24 * 24) {
+                near = true;
+                break;
+            }
+        }
+        if (!near) return;
+        hub.nextRefresh = now + 5000;
+        hub.refreshDisplay(serverLevel);
+    }
+
+    /** Recounts the linked (loaded) containers and sends the result to clients if it changed. */
+    public void refreshDisplay(ServerLevel level) {
+        StorageNetwork.Resolved r = StorageNetwork.resolve(level, this, false);
+        StorageNetwork.Snapshot snap = StorageNetwork.scan(r.containers());
+        java.util.List<DisplayEntry> top = new java.util.ArrayList<>();
+        snap.totals().object2LongEntrySet().stream()
+                .sorted((a, b) -> Long.compare(b.getLongValue(), a.getLongValue()))
+                .limit(9)
+                .forEach(e -> top.add(new DisplayEntry(e.getKey().copyWithCount(1), e.getLongValue())));
+        int fill = snap.totalSlots() == 0 ? 0 : (int) Math.round(snap.usedSlots() * 100.0 / snap.totalSlots());
+        if (fill == displayFill && r.linked() == displayChests && sameDisplay(top)) return;
+        display = java.util.List.copyOf(top);
+        displayChests = r.linked();
+        displayFill = fill;
+        sync();
+    }
+
+    private boolean sameDisplay(java.util.List<DisplayEntry> other) {
+        if (other.size() != display.size()) return false;
+        for (int i = 0; i < other.size(); i++) {
+            DisplayEntry a = other.get(i), b = display.get(i);
+            if (a.count() != b.count() || !net.minecraft.world.item.ItemStack.isSameItemSameComponents(a.item(), b.item())) return false;
+        }
+        return true;
+    }
+
+    /** Ask for a quick refresh (after items went in or out). */
+    public void displayDirty() {
+        nextRefresh = Math.min(nextRefresh, System.currentTimeMillis() + 500);
+    }
+
+    private void sync() {
+        setChanged();
+        if (level != null && !level.isClientSide()) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+    }
+
+    private void writeDisplay(ValueOutput output) {
+        output.store("Display", DisplayEntry.CODEC.listOf(), display);
+        output.putInt("DisplayChests", displayChests);
+        output.putInt("DisplayFill", displayFill);
+        output.putInt("RemoteOpens", remoteOpens);
+    }
+
+    private void readDisplay(ValueInput input) {
+        display = input.read("Display", DisplayEntry.CODEC.listOf()).orElse(java.util.List.of());
+        displayChests = input.getIntOr("DisplayChests", 0);
+        displayFill = input.getIntOr("DisplayFill", 0);
+        remoteOpens = input.getIntOr("RemoteOpens", 0);
+    }
+
+    /** Clients only get the display, not the (possibly thousands of) linked positions. */
+    @Override
+    public net.minecraft.network.protocol.Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> getUpdatePacket() {
+        return net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public net.minecraft.nbt.CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider registries) {
+        try (var reporter = new net.minecraft.util.ProblemReporter.ScopedCollector(problemPath(), org.slf4j.LoggerFactory.getLogger("smartphone"))) {
+            var out = net.minecraft.world.level.storage.TagValueOutput.createWithContext(reporter, registries);
+            writeDisplay(out);
+            return out.buildResult();
+        }
+    }
+
     public StorageHubBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.STORAGE_HUB, pos, state);
     }
@@ -100,6 +214,8 @@ public class StorageHubBlockEntity extends BlockEntity implements ExtendedMenuPr
 
     /** Opens the storage screen for a player who is not standing at the hub (phone). */
     public void openRemote(ServerPlayer player) {
+        remoteOpens++;
+        sync();
         openingRemote = true;
         try {
             player.openMenu(this);
@@ -133,6 +249,7 @@ public class StorageHubBlockEntity extends BlockEntity implements ExtendedMenuPr
         if (owner != null) output.store("Owner", UUIDUtil.CODEC, owner);
         output.putString("OwnerName", ownerName);
         output.putString("HubName", name);
+        writeDisplay(output);
     }
 
     @Override
@@ -143,6 +260,7 @@ public class StorageHubBlockEntity extends BlockEntity implements ExtendedMenuPr
         owner = input.read("Owner", UUIDUtil.CODEC).orElse(null);
         ownerName = input.getStringOr("OwnerName", "");
         name = input.getStringOr("HubName", "");
+        readDisplay(input);
     }
 
     @Override

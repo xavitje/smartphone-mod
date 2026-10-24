@@ -91,6 +91,15 @@ public final class StorageNetwork {
     public record Snapshot(Object2LongLinkedOpenCustomHashMap<ItemStack> totals, int usedSlots, int totalSlots) {}
 
     public static Snapshot scan(List<Container> containers) {
+        long t0 = System.nanoTime();
+        try {
+            return scanNow(containers);
+        } finally {
+            nl.smartphonemod.server.Perf.add("storage.scan", System.nanoTime() - t0);
+        }
+    }
+
+    private static Snapshot scanNow(List<Container> containers) {
         var totals = new Object2LongLinkedOpenCustomHashMap<ItemStack>(TYPE_AND_COMPONENTS);
         int used = 0, total = 0;
         for (Container c : containers) {

@@ -12,6 +12,8 @@ public final class ClientPhoneState {
     public static S2C.ServerInfo serverInfo = new S2C.ServerInfo(0, 0, 0, 0, true, 256);
 
     public static long balance;
+    /** Whether {@link #balance} came from the server this session (the ATM screen shows "···" until then). */
+    public static boolean balanceKnown;
     public static int unread;
     public static int gpsMode = 2;
 
@@ -27,6 +29,19 @@ public final class ClientPhoneState {
     public static List<S2C.ContactEntry> contacts;
     public static List<S2C.GroupEntry> groups = List.of();
     public static S2C.ChatThread thread;
+    /** Recently opened conversations, so a chat shows its messages instantly while the server sends fresh ones. */
+    public static final java.util.Map<nl.smartphonemod.network.Conv, S2C.ChatThread> threads = new java.util.LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(java.util.Map.Entry<nl.smartphonemod.network.Conv, S2C.ChatThread> e) {
+            return size() > 20;
+        }
+    };
+    /** Who is typing where, and until when (client clock). */
+    public static final java.util.Map<nl.smartphonemod.network.Conv, java.util.Map.Entry<String, Long>> typing = new java.util.HashMap<>();
+    /** A place to navigate to that is not one of your waypoints (a location shared in a chat); id -1. */
+    public static S2C.WaypointEntry adhocTarget;
+    /** Last leaderboard per course. */
+    public static final java.util.Map<String, S2C.ParkourBoard> parkourBoards = new java.util.HashMap<>();
 
     public static List<S2C.PlayerPos> positions = List.of();
     public static long positionsTime;
@@ -34,6 +49,8 @@ public final class ClientPhoneState {
     public static List<S2C.WaypointEntry> waypoints = List.of();
     /** Waypoint the HUD compass points to (0 = none). */
     public static long navigationTarget;
+    /** Other players using their phone (entity id -> 1 = phone open, 2 = camera), for the lit screen and pose. */
+    public static final java.util.Map<Integer, Integer> phoneUse = new java.util.HashMap<>();
 
     public static List<S2C.ListingEntry> listings = List.of();
     public static String marketStatusKey = "";
@@ -43,6 +60,8 @@ public final class ClientPhoneState {
 
     public static List<Long> photos = List.of();
     public static long justTakenPhoto;
+    public static List<S2C.VideoEntry> videos = List.of();
+    public static long justRecordedVideo;
 
     /** null until the server answered the Storage app's first request. */
     public static S2C.StorageHubs storageHubs;
@@ -66,7 +85,9 @@ public final class ClientPhoneState {
     }
 
     public static void reset() {
+        phoneUse.clear();
         balance = 0;
+        balanceKnown = false;
         unread = 0;
         gpsMode = 2;
         history = List.of();
@@ -77,6 +98,10 @@ public final class ClientPhoneState {
         contacts = null;
         groups = List.of();
         thread = null;
+        threads.clear();
+        typing.clear();
+        adhocTarget = null;
+        parkourBoards.clear();
         positions = List.of();
         friends = List.of();
         waypoints = List.of();

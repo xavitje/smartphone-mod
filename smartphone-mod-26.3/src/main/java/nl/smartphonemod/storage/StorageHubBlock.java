@@ -63,6 +63,13 @@ public class StorageHubBlock extends BaseEntityBlock {
     }
 
     @Override
+    public <T extends BlockEntity> net.minecraft.world.level.block.entity.BlockEntityTicker<T> getTicker(
+            Level level, BlockState state, net.minecraft.world.level.block.entity.BlockEntityType<T> type) {
+        return level.isClientSide() ? null
+                : createTickerHelper(type, nl.smartphonemod.registry.ModBlockEntities.STORAGE_HUB, StorageHubBlockEntity::serverTick);
+    }
+
+    @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
         if (level instanceof ServerLevel serverLevel && level.getBlockEntity(pos) instanceof StorageHubBlockEntity hub) {

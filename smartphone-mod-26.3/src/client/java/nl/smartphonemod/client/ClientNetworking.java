@@ -22,21 +22,44 @@ public final class ClientNetworking {
             ClientPhoneState.reset();
             nl.smartphonemod.client.cctv.CctvView.reset();
             PhotoCache.clear();
+            VideoCache.clear();
         }));
 
         ClientPlayNetworking.registerGlobalReceiver(S2C.ServerInfo.ID, (p, ctx) -> ClientPhoneState.serverInfo = p);
+        ClientPlayNetworking.registerGlobalReceiver(S2C.PhoneUse.ID, (p, ctx) -> {
+            if (p.state() == 0) ClientPhoneState.phoneUse.remove(p.entityId());
+            else ClientPhoneState.phoneUse.put(p.entityId(), p.state());
+        });
+        ClientPlayNetworking.registerGlobalReceiver(S2C.Flash.ID, (p, ctx) -> PhoneWorld.flash(p.entityId()));
+        ClientPlayNetworking.registerGlobalReceiver(S2C.Typing.ID, (p, ctx) -> {
+            ClientPhoneState.typing.put(p.conv(), java.util.Map.entry(p.name(), System.currentTimeMillis() + 4000));
+            update(PhoneScreen.Update.THREAD_TYPING);
+        });
+        ClientPlayNetworking.registerGlobalReceiver(S2C.ThreadRead.ID, (p, ctx) -> {
+            if (PhoneScreen.visible() instanceof PhoneScreen phone && phone.isViewingThread(p.conv())) {
+                ClientPlayNetworking.send(new C2S.OpenThread(p.conv()));
+            }
+        });
+        ClientPlayNetworking.registerGlobalReceiver(S2C.AtmBalance.ID, (p, ctx) -> {
+            ClientPhoneState.balance = p.balance();
+            ClientPhoneState.balanceKnown = true;
+        });
 
         ClientPlayNetworking.registerGlobalReceiver(S2C.OpenPhone.ID, (p, ctx) -> {
             ClientPhoneState.balance = p.balance();
+            ClientPhoneState.balanceKnown = true;
             ClientPhoneState.unread = p.unread();
             ClientPhoneState.gpsMode = p.gpsMode();
-            if (!(ctx.client().gui.screen() instanceof PhoneScreen)) {
+            if (nl.smartphonemod.client.WalkMode.active()) {
+                nl.smartphonemod.client.WalkMode.expand();
+            } else if (!(ctx.client().gui.screen() instanceof PhoneScreen)) {
                 ctx.client().gui.setScreen(new PhoneScreen());
             }
         });
 
         ClientPlayNetworking.registerGlobalReceiver(S2C.BankData.ID, (p, ctx) -> {
             ClientPhoneState.balance = p.balance();
+            ClientPhoneState.balanceKnown = true;
             ClientPhoneState.history = p.history();
             ClientPhoneState.requests = p.requests();
             ClientPhoneState.orders = p.orders();
@@ -57,12 +80,13 @@ public final class ClientNetworking {
 
         ClientPlayNetworking.registerGlobalReceiver(S2C.ChatThread.ID, (p, ctx) -> {
             ClientPhoneState.thread = p;
+            ClientPhoneState.threads.put(p.conv(), p);
             update(PhoneScreen.Update.THREAD);
         });
 
         ClientPlayNetworking.registerGlobalReceiver(S2C.NewMessage.ID, (p, ctx) -> {
             Minecraft client = ctx.client();
-            if (client.gui.screen() instanceof PhoneScreen phone && phone.isViewingThread(p.conv())) {
+            if (PhoneScreen.visible() instanceof PhoneScreen phone && phone.isViewingThread(p.conv())) {
                 // Re-open the thread: the server marks it read and sends the fresh history.
                 ClientPlayNetworking.send(new C2S.OpenThread(p.conv()));
                 return;
@@ -74,7 +98,9 @@ public final class ClientNetworking {
             Component body = p.photo() && p.body().isEmpty()
                     ? Component.translatable("smartphone.messages.photo")
                     : Component.literal((p.photo() ? "📷 " : "") + p.body());
-            Notifications.post("messages", title, body, false);
+            nl.smartphonemod.network.Conv conv = p.conv();
+            String chatTitle = conv.isGroup() ? p.groupName() : p.fromName();
+            Notifications.post("messages", title, body, false, () -> new nl.smartphonemod.client.phone.apps.ChatApp(conv, chatTitle));
             update(PhoneScreen.Update.NEW_MESSAGE);
         });
 
@@ -97,7 +123,7 @@ public final class ClientNetworking {
             ClientPhoneState.gpsMode = p.gpsMode();
             ClientPhoneState.friends = p.friends();
             ClientPhoneState.waypoints = p.waypoints();
-            if (ClientPhoneState.navigationTarget != 0
+            if (ClientPhoneState.navigationTarget > 0
                     && p.waypoints().stream().noneMatch(w -> w.id() == ClientPhoneState.navigationTarget)) {
                 ClientPhoneState.navigationTarget = 0;
             }
@@ -115,6 +141,10 @@ public final class ClientNetworking {
             update(PhoneScreen.Update.MARKET);
         });
 
+        ClientPlayNetworking.registerGlobalReceiver(S2C.VideoData.ID, (p, ctx) -> {
+            VideoCache.receive(p.id(), p.thumb(), p.data());
+            update(PhoneScreen.Update.PHOTO);
+        });
         ClientPlayNetworking.registerGlobalReceiver(S2C.PhotoData.ID, (p, ctx) -> {
             PhotoCache.receive(p.id(), p.jpeg());
             update(PhoneScreen.Update.PHOTO);
@@ -122,7 +152,12 @@ public final class ClientNetworking {
 
         ClientPlayNetworking.registerGlobalReceiver(S2C.GalleryData.ID, (p, ctx) -> {
             ClientPhoneState.photos = p.photos();
+            ClientPhoneState.videos = p.videos();
             if (p.justTaken() != 0) ClientPhoneState.justTakenPhoto = p.justTaken();
+            if (p.justRecorded() != 0) {
+                VideoRecorder.stored(p.justRecorded());
+                ClientPhoneState.justRecordedVideo = p.justRecorded();
+            }
             update(PhoneScreen.Update.GALLERY);
         });
 
@@ -159,6 +194,7 @@ public final class ClientNetworking {
 
         ClientPlayNetworking.registerGlobalReceiver(S2C.ParkourBoard.ID, (p, ctx) -> {
             ClientPhoneState.parkourBoard = p;
+            ClientPhoneState.parkourBoards.put(p.course(), p);
             update(PhoneScreen.Update.PARKOUR);
         });
 
@@ -180,7 +216,7 @@ public final class ClientNetworking {
         ClientPlayNetworking.registerGlobalReceiver(S2C.Notify.ID, (p, ctx) -> {
             Notifications.post(p);
             // Something changed server-side: refresh what's on screen.
-            if (ctx.client().gui.screen() instanceof PhoneScreen phone && phone.current() != null) {
+            if (PhoneScreen.visible() instanceof PhoneScreen phone && phone.current() != null) {
                 String app = phone.current().id();
                 switch (p.app()) {
                     case "bank", "market" -> {
@@ -199,6 +235,7 @@ public final class ClientNetworking {
     }
 
     private static void update(PhoneScreen.Update update) {
-        if (Minecraft.getInstance().gui.screen() instanceof PhoneScreen phone) phone.onUpdate(update);
+        PhoneScreen phone = PhoneScreen.visible();
+        if (phone != null) phone.onUpdate(update);
     }
 }

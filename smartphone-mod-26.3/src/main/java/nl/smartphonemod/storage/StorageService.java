@@ -54,7 +54,7 @@ public final class StorageService {
     public static void register() {
         StorageNetwork.init();
         UseBlockCallback.EVENT.register(StorageService::onUseBlock);
-        ServerTickEvents.END_SERVER_TICK.register(StorageService::tick);
+        ServerTickEvents.END_SERVER_TICK.register(nl.smartphonemod.server.Perf.timed("storage", StorageService::tick)::accept);
     }
 
     private static SmartphoneConfig cfg() {

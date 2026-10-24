@@ -56,12 +56,25 @@ public final class ModNetworking {
         c2s.register(C2S.CctvStop.ID, C2S.CctvStop.CODEC);
         c2s.register(C2S.CctvRotate.ID, C2S.CctvRotate.CODEC);
         c2s.register(C2S.CctvRename.ID, C2S.CctvRename.CODEC);
+        c2s.register(C2S.CctvMode.ID, C2S.CctvMode.CODEC);
+        c2s.register(C2S.AtmPeek.ID, C2S.AtmPeek.CODEC);
+        c2s.register(C2S.Typing.ID, C2S.Typing.CODEC);
+        c2s.register(C2S.ShareLocation.ID, C2S.ShareLocation.CODEC);
         c2s.register(C2S.CctvReplayRequest.ID, C2S.CctvReplayRequest.CODEC);
+        c2s.register(C2S.PhoneUse.ID, C2S.PhoneUse.CODEC);
+        c2s.registerLarge(C2S.VideoUpload.ID, C2S.VideoUpload.CODEC, C2S.MAX_VIDEO_BYTES + 64);
+        c2s.register(C2S.VideoRequest.ID, C2S.VideoRequest.CODEC);
+        c2s.register(C2S.VideoDelete.ID, C2S.VideoDelete.CODEC);
+        c2s.register(C2S.ShareVideo.ID, C2S.ShareVideo.CODEC);
+        c2s.register(C2S.Flash.ID, C2S.Flash.CODEC);
         Protocol.register();
 
         var s2c = PayloadTypeRegistry.clientboundPlay();
         s2c.register(S2C.ServerInfo.ID, S2C.ServerInfo.CODEC);
         s2c.register(S2C.OpenPhone.ID, S2C.OpenPhone.CODEC);
+        s2c.register(S2C.AtmBalance.ID, S2C.AtmBalance.CODEC);
+        s2c.register(S2C.Typing.ID, S2C.Typing.CODEC);
+        s2c.register(S2C.ThreadRead.ID, S2C.ThreadRead.CODEC);
         s2c.register(S2C.Notify.ID, S2C.Notify.CODEC);
         s2c.register(S2C.BankData.ID, S2C.BankData.CODEC);
         s2c.register(S2C.Contacts.ID, S2C.Contacts.CODEC);
@@ -83,6 +96,9 @@ public final class ModNetworking {
         s2c.register(S2C.CctvViewStart.ID, S2C.CctvViewStart.CODEC);
         s2c.register(S2C.CctvViewEnd.ID, S2C.CctvViewEnd.CODEC);
         s2c.registerLarge(S2C.CctvRecording.ID, S2C.CctvRecording.CODEC, 8 * 1024 * 1024 + 64);
+        s2c.register(S2C.PhoneUse.ID, S2C.PhoneUse.CODEC);
+        s2c.registerLarge(S2C.VideoData.ID, S2C.VideoData.CODEC, C2S.MAX_VIDEO_BYTES + 64);
+        s2c.register(S2C.Flash.ID, S2C.Flash.CODEC);
     }
 
     /** Fabric runs these receivers on the server thread. Each one first checks the phone is in hand. */
@@ -94,6 +110,15 @@ public final class ModNetworking {
         on(C2S.PayRequestRespond.ID, (p, player) -> BankService.respondRequest(player, p.id(), p.accept()));
         on(C2S.StandingOrderCreate.ID, (p, player) -> BankService.createOrder(player, p.target(), p.amount(), p.intervalDays(), p.memo()));
         on(C2S.StandingOrderCancel.ID, (p, player) -> BankService.cancelOrder(player, p.id()));
+        // Phone in the world (cosmetic)
+        ServerPlayNetworking.registerGlobalReceiver(C2S.PhoneUse.ID, (p, ctx) -> {
+            if (p.state() == 0 || PhoneServer.hasPhone(ctx.player())) nl.smartphonemod.server.PhoneUseService.set(ctx.player(), p.state());
+        });
+        on(C2S.Flash.ID, (p, player) -> nl.smartphonemod.server.PhoneUseService.flash(player));
+        on(C2S.VideoUpload.ID, (p, player) -> nl.smartphonemod.server.VideoService.upload(player, p.data()));
+        on(C2S.VideoRequest.ID, (p, player) -> nl.smartphonemod.server.VideoService.request(player, p.id(), p.thumb()));
+        on(C2S.VideoDelete.ID, (p, player) -> nl.smartphonemod.server.VideoService.delete(player, p.id()));
+        on(C2S.ShareVideo.ID, (p, player) -> nl.smartphonemod.server.VideoService.share(player, p.conv(), p.id()));
         // Messages
         on(C2S.ContactsRequest.ID, (p, player) -> MessageService.sendContacts(player));
         on(C2S.OpenThread.ID, (p, player) -> MessageService.openThread(player, p.conv()));
@@ -163,6 +188,17 @@ public final class ModNetworking {
             }
         });
         on(C2S.CctvRename.ID, (p, player) -> nl.smartphonemod.cctv.CctvService.rename(player, p.dimension(), p.pos(), p.name()));
+        on(C2S.Typing.ID, (p, player) -> MessageService.typing(player, p.conv()));
+        on(C2S.ShareLocation.ID, (p, player) -> MessageService.shareLocation(player, p.conv()));
+        on(C2S.CctvMode.ID, (p, player) -> nl.smartphonemod.cctv.CctvService.setMode(player, p.dimension(), p.pos(), p.always()));
+        // No phone needed: the ATM's own screen shows your balance when you stand at it.
+        ServerPlayNetworking.registerGlobalReceiver(C2S.AtmPeek.ID, (p, ctx) -> {
+            ServerPlayer player = ctx.player();
+            if (!PhoneServer.isRunning() || !nl.smartphonemod.server.Cooldowns.tryUse(player.getUUID(), "atm_peek", 4000)) return;
+            if (player.blockPosition().distSqr(p.pos()) > 8 * 8 || !player.level().getBlockState(p.pos()).is(nl.smartphonemod.registry.ModBlocks.ATM)) return;
+            PhoneServer.then(PhoneServer.db().balance(player.getUUID()), player,
+                    (pl, balance) -> ServerPlayNetworking.send(pl, new S2C.AtmBalance(balance)));
+        });
         ServerPlayNetworking.registerGlobalReceiver(C2S.CctvReplayRequest.ID, (p, ctx) -> {
             if (nl.smartphonemod.server.Cooldowns.tryUse(ctx.player().getUUID(), "cctv_replay", 1000)) {
                 nl.smartphonemod.cctv.CctvService.sendRecording(ctx.player());

@@ -1,4 +1,4 @@
-# Smartphone-mod (Fabric, Minecraft 26.3) – versie 2.7.1
+# Smartphone Plus (Fabric, Minecraft 26.3) – versie 2.9.2
 
 Een moderne in-game smartphone met twaalf apps en een pinautomaat die diamanten omzet in
 digitaal saldo. De server is altijd de enige autoriteit: de client toont gegevens en stuurt
@@ -7,7 +7,7 @@ verzoeken, maar bepaalt nooit uitkomsten.
 ## Installeren
 
 1. Zet Fabric Loader 0.19.5 of nieuwer en **Fabric API** (0.162.0+26.3 of nieuwer) in `mods/`.
-2. Zet `smartphone-2.7.1.jar` in `mods/`, zowel op de server als bij elke speler.
+2. Zet `smartphone-2.9.2.jar` in `mods/`, zowel op de server als bij elke speler.
    SQLite zit al in de jar, dus verder hoeft er niets geïnstalleerd te worden.
    **Server en spelers moeten precies dezelfde versie hebben.** Heeft een speler een andere versie,
    dan weigert de server hem bij het inloggen. Hij krijgt dan een melding welke versie hij nodig heeft
@@ -17,7 +17,7 @@ verzoeken, maar bepaalt nooit uitkomsten.
 
 **Recepten**
 - Smartphone: ijzerstaven rond een glaspaneel, met redstone en een koperstaaf.
-- Pinautomaat: ijzerblokken, glaspanelen, een diamant en een redstoneblok.
+- Pinautomaat: ijzerblokken, glaspanelen, een diamant en een redstoneblok. Hij is 2 blokken hoog, dus boven de plek moet ruimte zijn.
 - Opslaghub: `IGI / CEC / IRI` (I = ijzerstaaf, G = glaspaneel, C = kist, E = enderparel, R = redstone).
 - Koppeltool: een stok, een koperstaaf en een amethistscherf schuin onder elkaar (zoals een zwaard).
 - Telefoonhoesje: combineer de telefoon met een of meer kleurstoffen in het craftingvenster.
@@ -42,7 +42,10 @@ verzoeken, maar bepaalt nooit uitkomsten.
 **Bediening**
 - Open de telefoon met rechtsklik terwijl je hem vasthoudt, of met de **sneltoets P** (instelbaar
   bij Besturing). Voor de sneltoets moet de telefoon wel ergens in je inventaris zitten.
-- Sluiten gaat met Esc, P, E (inventaris) of door naast de telefoon te klikken.
+- **Esc gaat één stap terug**: eerst uit een tekstveld, dan uit een formulier, dan naar de vorige app en pas op het
+  startscherm gaat de telefoon weg. Direct wegleggen gaat met P, E (inventaris) of door naast de telefoon te klikken.
+- Leg je de telefoon weg en pak je hem binnen 5 minuten weer, dan staat hij nog in dezelfde app.
+  Gesprekken en ranglijsten die je eerder opende staan er meteen; nieuwe gegevens komen er stil bij.
 - Bij een naamveld (Bank, of zoeken in Berichten) zie je een zoeklijst met spelers.
   Online spelers staan bovenaan met een groene stip. Tab vult de eerste naam in.
 - De rekenmachine werkt ook met het toetsenbord: cijfers, `+ - * /`, Enter, Backspace en C.
@@ -58,6 +61,58 @@ wanneer de telefoon dicht is. Ze hebben een eigen geluid of trilling. De rest va
 - de telefoon schuift omhoog bij het openen;
 - er is een statusbalk met echte tijd en een dynamic island;
 - je gaat terug naar het startscherm met de home-indicator.
+
+## 2.9.2
+
+- CCTV live meekijken: je ziet nu ook jezelf als je voor de camera staat (bij terugkijken kon dat al).
+
+## De telefoon in de wereld (2.9.1)
+
+- **Scherm in je hand:** je ziet de voorkant van je telefoon, met een vergrendelscherm: tijd, datum, je laatste
+  meldingen en de navigatie (naam en afstand). Andere spelers zien je scherm oplichten als je de telefoon gebruikt.
+- **Houding:** gebruik je de telefoon, dan komt je arm omhoog en kijk je naar het scherm; met de camera houd je hem met
+  twee handen voor je. Alleen als je de telefoon echt in je hand hebt.
+- **Loopmodus:** houd **P** ingedrukt in de telefoon (of tik op *Lopen* in het bedieningspaneel). De telefoon wordt klein
+  rechtsonder en blijft live (kaart, chat, navigatie) terwijl je loopt, bouwt of parkourt. Tik op P = weer groot,
+  P ingedrukt houden = wegleggen.
+- **Flits:** een foto met flits laat voor spelers in de buurt een flits en sluitergeluid zien/horen. Kijk je naar de
+  fotograaf, dan word je even verblind. Flits aan/uit met **↑** in de camera.
+- **Video:** in de camera wissel je met **←/→** tussen foto en video. Klik = opname starten/stoppen (max. 15 seconden,
+  10 beelden per seconde, 256×128). De video komt in Foto's (bovenaan, onder *Video's*), wordt als .mp4 opgeslagen in
+  `.minecraft/screenshots/smartphone/` en kan in een chat worden gedeeld (+ → Video). Elke video kun je afspelen,
+  pauzeren en als MP4 opslaan. De server bewaart per speler de nieuwste `maxVideosPerPlayer` (standaard 10).
+- **Duidelijke versiemelding:** spelers met een andere versie van de mod krijgen nu direct te zien welke versie de
+  server heeft, in plaats van Fabric's melding over "onbekende registry entries".
+- **Fixes:** het startscherm past nu ook op kleine schermen / hoge GUI-schaal (dock viel over de apps); CCTV-camera
+  draaien met de muis volgt nu vloeiend (de server trok het beeld steeds terug); de jar is 8 MB kleiner (alleen de
+  SQLite-bibliotheken voor Windows, macOS en Linux).
+
+## Nieuwe look van de telefoon (2.9.0)
+
+- **Scherp lettertype:** de telefoon gebruikt nu Figtree (TTF, SIL OFL) op 2× resolutie, met een echte vette variant
+  voor titels. Wil je het oude Minecraft-font terug: Instellingen → Lettertype → Klassiek.
+- **Startscherm met widgets en 2 pagina's:** klok en datum, je saldo (plus openstaande verzoeken), je beste
+  parkourtijd en spelers in de buurt met afstand en richting. Blader met het scrollwiel, ←/→ of de stipjes.
+- **Bedieningspaneel:** tik rechtsboven op de statusbalk. Navigatie, thema, beltoon, Niet storen, camera,
+  zichtbaarheid, betalen, SOS en schuifjes voor muziek- en hoofdvolume.
+- **Meldingencentrum:** tik linksboven op de statusbalk. De laatste 40 meldingen; tik erop om meteen naar het
+  juiste gesprek of de juiste app te gaan (dat werkt ook bij de pop-up). Niet storen zet geluid en pop-ups uit.
+- **Chat 2.0:** betaalverzoeken verschijnen als kaart in het gesprek (Betalen/Weigeren met één tik), deel je
+  locatie als kaart (tik = navigeren), zie wanneer de ander typt en of je bericht gelezen is. Via **+** stuur je
+  een foto, je locatie of een betaalverzoek.
+- **Zoeken:** de zoekbalk op het startscherm, of begin gewoon te typen op het startscherm. Vindt apps, spelers,
+  waypoints en parcoursen; Enter opent het eerste resultaat.
+
+## Nieuw uiterlijk van pinautomaat en opslaghub (2.8.0)
+
+- **Pinautomaat**: een kiosk van 2 blokken hoog met een verlicht scherm in de stijl van de Bank-app. Sta je ervoor,
+  dan toont het scherm **jouw eigen saldo** (alleen op jouw scherm) en de echte tijd; anderen zien "Welkom".
+  Pinautomaten van vóór 2.8 waren 1 blok: ze krijgen hun bovenkant zodra iemand ze gebruikt (als daar ruimte is).
+- **Opslaghub**: het display laat live de 9 items zien waar je het meest van hebt, met aantallen, het aantal gekoppelde
+  kisten en een vulbalk. Het werkt bij zodra er iemand binnen 24 blokken is (elke 5 seconden, of meteen na in- of
+  uitnemen). Het lichtpad bovenop knippert als iemand de hub via de telefoon opent.
+- Schermen en lichtstrips geven licht. De teksten gebruiken het lettertype Figtree (SIL Open Font License,
+  zie `assets/smartphone/font/figtree-ofl.txt`).
 
 ## Opslagnetwerk (nieuw in 2.4.0)
 
@@ -148,8 +203,15 @@ Overige commando's voor iedereen: `/parkour list`, `/parkour top <naam>`, `/park
 
 **Camera:** craft met `III / IOG / .R.` (I = ijzerstaaf, O = observer, G = glaspaneel, R = redstone). Hang hem op
 een muur, aan het plafond of zet hem op de grond. Met de manage-recht: rechtsklik draait hem 22,5°, shift +
-rechtsklik kantelt hem. Een naam geef je met een aambeeld of in de app. Elke camera houdt zijn eigen chunk
-geladen (zoals /forceload), `cctvKeepLoaded` in de config.
+rechtsklik kantelt hem. Een naam geef je met een aambeeld of in de app.
+
+**Per camera: Beweging of Altijd aan (nieuw in 2.8.0)**, in de CCTV-app via ⚙ (alleen met manage-recht):
+- **Beweging** (standaard voor nieuwe camera's): de camera slaapt tot er een speler binnen 2 chunks is
+  (`cctvMotionRadius`, 32 blokken) of iemand meekijkt. Dan neemt hij op. Terugspoelen toont de laatste beweging.
+  Zijn chunk wordt niet geladen gehouden; als je meekijkt laadt hij vanzelf.
+- **Altijd aan**: houdt zijn chunk geladen (zoals /forceload) en neemt altijd de laatste 30 seconden op. Kost de server het meest.
+- In de lijst zie je per camera "altijd aan", "beweging · neemt op" of "beweging · slaapt".
+- Camera's die al bestonden voor 2.8 blijven "Altijd aan" (zoals ze waren), behalve als `cctvKeepLoaded` op false stond.
 
 **Live kijken:** in de CCTV-app op een camera tikken. Je beeld springt naar de camera; je lichaam blijft staan.
 Slepen met de muis draait de camera (alleen met manage), scrollen zoomt (tot 6×), ← / → wisselt van camera,
@@ -171,7 +233,7 @@ echte beeld. Camera's in een andere dimensie dan waar je staat kun je niet bekij
 - **MP4:** zet de opname om naar een gewone video (20 fps, in je venstergrootte, bij grote schermen verkleind tot ongeveer 960 pixels breed) in `.minecraft/cctv/videos/`, om te delen
   buiten Minecraft. Dit duurt even lang als de opname zelf; het beeld wordt in die tijd vastgelegd.
 - **Hoe het werkt:** de server onthoudt alleen in het geheugen, voor de laatste 30 seconden, waar spelers, mobs,
-  items en voertuigen binnen `cctvRecordRadius` blokken stonden (10× per seconde), plus welke blokken veranderden.
+  items en voertuigen binnen `cctvRecordRadius` blokken stonden (5× per seconde), plus welke blokken veranderden.
   Bij terugspoelen krijgt jouw client die gegevens en speelt ze na met nep-entities in het echte camerabeeld.
   Op de schijf van de server komt niets. Na een herstart of het weghalen van de camera is het buffer leeg.
 
@@ -186,6 +248,7 @@ echte beeld. Camera's in een andere dimensie dan waar je staat kun je niet bekij
 /phone suspicious                  grote bedragen (24 uur) en spelers met veel overboekingen per uur
 /phone export                      alle transacties naar <wereld>/smartphone/transactions-<datum>.csv
 /phone backup                      maak nu een back-up van de database
+/phone perf                        wat de mod per tick kost (laatste 30 s), per onderdeel, plus TPS en camera's
 ```
 Spelernamen worden aangevuld met Tab.
 
@@ -212,6 +275,7 @@ Elke admincorrectie komt ook in het logboek, als type `ADMIN` met de naam van de
 | `marketFeePercent` | 0 | Percentage dat de Marktplaats inhoudt bij verkoop |
 | `maxListingsPerPlayer` / `maxListingPrice` | 10 / 1 000 000 | Limieten voor de Marktplaats |
 | `maxGroupMembers` / `maxWaypoints` / `maxPhotosPerPlayer` | 20 / 30 / 40 | Limieten per speler |
+| `maxVideosPerPlayer` | 10 | Video's per speler op de server (oudste verdwijnt; 0 = video delen uit) |
 | `emergencyTarget` | `all` | `all` of `admins`: wie een 112-melding krijgt |
 | `emergencyCooldownSeconds` | 60 | Wachttijd tussen noodmeldingen |
 | `suspiciousAmount` / `suspiciousTransfersPerHour` | 1 000 / 20 | Drempels voor `/phone suspicious` |
@@ -222,7 +286,10 @@ Elke admincorrectie komt ook in het logboek, als type `ADMIN` met de naam van de
 | `storageRemoteAccess` / `storageRemoteFee` | true / 0 | Opslag openen via de telefoon, en wat dat per keer kost |
 | `storageHubPrivate` | false | Ook bij het blok alleen eigenaar, vrienden en admins |
 | `parkourRaceRadius` / `parkourMarkerParticles` | 32 / true | Afstand tot de start om mee te racen; deeltjes op start, checkpoints en finish |
-| `cctvKeepLoaded` / `cctvViewDistance` | true / 4 | Camera's houden hun chunk geladen; zichtafstand (chunks) tijdens meekijken |
+| `cctvDefaultMode` | `motion` | Modus van nieuw geplaatste camera's: `motion` of `always` |
+| `cctvMotionRadius` | 32 | Afstand (blokken, 16–64) waarop een bewegingscamera wakker wordt |
+| `cctvViewDistance` | 4 | Zichtafstand (chunks) tijdens meekijken |
+| `cctvKeepLoaded` | true | Alleen gebruikt bij de upgrade naar 2.8: bestaande camera's worden "Altijd aan" als dit true is |
 | `cctvRecordRadius` | 24 | Straal (blokken, 4–64) rond een camera die 30 seconden in het geheugen wordt bijgehouden voor terugspoelen |
 
 De persoonlijke instellingen (achtergrond, geluid enzovoort) staan per speler in `config/smartphone-client.json`.
@@ -252,7 +319,7 @@ Vereist JDK 25.
 
 ## Projectindeling
 
-- `server/`: `PhoneDatabase` (SQLite, schema-versie 5 met automatische migratie), plus
+- `server/`: `PhoneDatabase` (SQLite, schema-versie 8 met automatische migratie), plus
   `BankService`, `EconomyService` (vaste opdrachten en rente), `MessageService`, `GpsService`,
   `MarketService`, `PhotoService`, `EmergencyService` en `AdminCommands`.
 - `network/`: `C2S`- en `S2C`-payloads. Foto's gaan via `registerLarge`.
@@ -269,4 +336,4 @@ Vereist JDK 25.
 - `cctv/`: `CctvCameraBlock`/`CctvCameraBlockEntity`, `CctvService` (meekijken, chunk-tickets, lijst/hernoemen),
   `CctvRecorder` (30-secondenbuffer in het geheugen, export als gecomprimeerde blob) en `CctvPerms`.
   Client: `client/cctv/CctvView`, `CctvScreen`, `CctvReplay` (afspelen met nep-entities), `CctvClips`
-  (.cctv-bestanden) en `CctvMp4` (JCodec, zit in de jar). Protocolversie 7.
+  (.cctv-bestanden) en `CctvMp4` (JCodec, zit in de jar). Protocolversie 10.

@@ -216,6 +216,23 @@ public final class CctvView {
         Minecraft mc = Minecraft.getInstance();
         if (!control || mc.level == null || !(mc.level.getBlockEntity(pos) instanceof CctvCameraBlockEntity cam)) return;
         cam.setViewClient(cam.yaw() + dYaw, cam.pitch() + dPitch);
+        steeredAt = System.currentTimeMillis();
+        if (eye != null) {
+            // Turn the view right away (every frame) instead of on the next tick, so dragging feels direct.
+            yaw = cam.yaw();
+            pitch = cam.pitch();
+            eye.setYRot(yaw);
+            eye.setXRot(pitch);
+            eye.yRotO = yaw;
+            eye.xRotO = pitch;
+        }
+    }
+
+    /** Last local steer; server updates are ignored until they have caught up (see CctvCameraBlockEntity#clientSteering). */
+    private static long steeredAt;
+
+    static {
+        CctvCameraBlockEntity.clientSteering = p -> p.equals(pos) && System.currentTimeMillis() - steeredAt < 600;
     }
 
     private static long lastSent;

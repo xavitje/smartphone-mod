@@ -12,6 +12,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class GameRendererMixin {
     @Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)
     private void smartphone$hideHand(CallbackInfo ci) {
-        if (CameraMode.active() || nl.smartphonemod.client.cctv.CctvView.active()) ci.cancel();
+        if (CameraMode.active() || nl.smartphonemod.client.WalkMode.active() || nl.smartphonemod.client.cctv.CctvView.active()) ci.cancel();
     }
 }

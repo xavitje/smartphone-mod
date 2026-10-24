@@ -64,6 +64,40 @@ public abstract class PhoneApp {
     /** Called when the app is left (back/home/close). */
     protected void close() {}
 
+    /**
+     * How to open this app again when the phone is reopened (the phone remembers where you were for a few minutes).
+     * By default apps with a public no-argument constructor come back; return null to start from the home screen.
+     */
+    public java.util.function.Supplier<PhoneApp> reopener() {
+        try {
+            var ctor = getClass().getConstructor();
+            return () -> {
+                try {
+                    return ctor.newInstance();
+                } catch (ReflectiveOperationException e) {
+                    return null;
+                }
+            };
+        } catch (NoSuchMethodException e) {
+            return null;
+        }
+    }
+
+    /** Fills in a text field before the app is shown (e.g. the player name for a payment request). */
+    public void prefill(String key, String value) {
+        fields.put(key, value);
+    }
+
+    /** Mouse wheel over the app where no list took it. Return true if handled. */
+    public boolean scrolled(double dx, double dy) {
+        return false;
+    }
+
+    /** Escape / back pressed: close an inner view (a form, a picker) first. Return true if handled. */
+    public boolean handleBack() {
+        return false;
+    }
+
     /** Whether the home wallpaper shows behind this app (instead of the dark app background). */
     protected boolean wallpaper() {
         return false;
@@ -92,7 +126,7 @@ public abstract class PhoneApp {
         col.addChild(top);
         LinearLayout titleRow = LinearLayout.horizontal().spacing(4);
         int titleWidth = w - (trailing == null ? 0 : trailing.getWidth() + 4);
-        Component bold = title.copy().withStyle(ChatFormatting.BOLD);
+        Component bold = nl.smartphonemod.client.ui.PhoneFont.bold(title);
         float scale = Math.max(1f, Math.min(1.5f, (titleWidth - 2) / (float) Math.max(1, font.width(bold))));
         titleRow.addChild(new UiKit.Label(bold, UiKit.TEXT, titleWidth).scale(scale),
                 s -> s.alignVertically(0.5f));

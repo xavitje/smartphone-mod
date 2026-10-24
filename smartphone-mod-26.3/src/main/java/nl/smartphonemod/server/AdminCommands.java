@@ -47,6 +47,33 @@ public final class AdminCommands {
         return 1;
     }
 
+    /** What the mod itself costs per server tick, over the last 30 seconds. */
+    private static int perf(com.mojang.brigadier.context.CommandContext<CommandSourceStack> ctx) {
+        CommandSourceStack source = ctx.getSource();
+        var server = source.getServer();
+        double mspt = server.getAverageTickTimeNanos() / 1e6;
+        double tps = Math.min(20.0, 1000.0 / Math.max(50.0, mspt));
+        net.minecraft.ChatFormatting tickColor = mspt < 35 ? net.minecraft.ChatFormatting.GREEN : mspt < 50 ? net.minecraft.ChatFormatting.YELLOW : net.minecraft.ChatFormatting.RED;
+        reply(source, Component.literal("Smartphone Plus · performance (last " + Perf.windowSeconds() + " s)").withStyle(net.minecraft.ChatFormatting.GOLD));
+        reply(source, Component.literal(String.format(java.util.Locale.ROOT, "Server: %.1f ms/tick · %.1f TPS (budget 50 ms)", mspt, tps)).withStyle(tickColor));
+        double total = 0;
+        for (Perf.Line l : Perf.report()) {
+            boolean perTick = !l.name().contains(".scan");
+            if (perTick) total += l.avgMsPerTick();
+            String line = perTick
+                    ? String.format(java.util.Locale.ROOT, "  %-14s %.3f ms/tick  (peak %.2f ms)", l.name(), l.avgMsPerTick(), l.peakMs())
+                    : String.format(java.util.Locale.ROOT, "  %-14s %d× , peak %.2f ms", l.name(), l.calls(), l.peakMs());
+            reply(source, Component.literal(line).withStyle(l.peakMs() > 10 ? net.minecraft.ChatFormatting.YELLOW : net.minecraft.ChatFormatting.GRAY));
+        }
+        reply(source, Component.literal(String.format(java.util.Locale.ROOT, "  Mod total: %.3f ms/tick (%.1f%% of the budget)", total, total / 50 * 100))
+                .withStyle(net.minecraft.ChatFormatting.WHITE));
+        int[] cams = nl.smartphonemod.cctv.CctvRecorder.counts();
+        reply(source, Component.literal("  Cameras: " + cams[0] + " (" + cams[1] + " always on, " + cams[2] + " recording now) · Parkour: "
+                + nl.smartphonemod.parkour.ParkourService.runCount() + " run(s) on " + nl.smartphonemod.parkour.ParkourService.courseCount() + " course(s)")
+                .withStyle(net.minecraft.ChatFormatting.GRAY));
+        return 1;
+    }
+
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("phone")
                 .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
@@ -65,7 +92,8 @@ public final class AdminCommands {
                                                 IntegerArgumentType.getInteger(ctx, "limit"))))))
                 .then(Commands.literal("export").executes(AdminCommands::export))
                 .then(Commands.literal("suspicious").executes(AdminCommands::suspicious))
-                .then(Commands.literal("backup").executes(AdminCommands::backup)));
+                .then(Commands.literal("backup").executes(AdminCommands::backup))
+                .then(Commands.literal("perf").executes(AdminCommands::perf)));
     }
 
     private static com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, String> amountArgs(String action) {

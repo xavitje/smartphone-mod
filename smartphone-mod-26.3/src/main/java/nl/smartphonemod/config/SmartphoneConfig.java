@@ -84,6 +84,9 @@ public final class SmartphoneConfig {
     /** Maximum photos stored per player; the oldest is removed when a new one is taken. */
     public int maxPhotosPerPlayer = 40;
 
+    /** Maximum videos stored per player (each up to about 1 MB); the oldest is removed when a new one is recorded. */
+    public int maxVideosPerPlayer = 10;
+
     /** Who receives an emergency (112) alert: "all" online players, or only "admins". */
     public String emergencyTarget = "all";
 
@@ -134,8 +137,14 @@ public final class SmartphoneConfig {
 
     // ---------------------------------------------------------------- cctv
 
-    /** Every security camera keeps its own chunk loaded and ticking (like /forceload), so it always has a picture. */
+    /** Used once, when upgrading from 2.7: cameras that already existed become "always on" if this was true. */
     public boolean cctvKeepLoaded = true;
+
+    /** Mode of newly placed cameras: "motion" (only active with a player nearby) or "always" (keeps its chunk loaded). */
+    public String cctvDefaultMode = "motion";
+
+    /** A motion-detection camera wakes up when a player is within this many blocks (32 = 2 chunks). */
+    public int cctvMotionRadius = 32;
 
     /** View distance (chunks) while watching a camera. */
     public int cctvViewDistance = 4;
@@ -200,6 +209,7 @@ public final class SmartphoneConfig {
         maxGroupMembers = Math.max(2, Math.min(maxGroupMembers, 100));
         maxWaypoints = Math.max(1, Math.min(maxWaypoints, 200));
         maxPhotosPerPlayer = Math.max(1, Math.min(maxPhotosPerPlayer, 500));
+        maxVideosPerPlayer = Math.max(0, Math.min(maxVideosPerPlayer, 100));
         emergencyCooldownSeconds = Math.max(5, emergencyCooldownSeconds);
         backupIntervalHours = Math.max(0, backupIntervalHours);
         backupsToKeep = Math.max(1, Math.min(backupsToKeep, 365));
@@ -213,5 +223,7 @@ public final class SmartphoneConfig {
         parkourRaceRadius = Math.max(4, Math.min(parkourRaceRadius, 256));
         cctvViewDistance = Math.max(2, Math.min(cctvViewDistance, 8));
         cctvRecordRadius = Math.max(4, Math.min(cctvRecordRadius, 64));
+        cctvMotionRadius = Math.max(16, Math.min(cctvMotionRadius, 64));
+        if (!"always".equalsIgnoreCase(cctvDefaultMode)) cctvDefaultMode = "motion";
     }
 }

@@ -34,7 +34,7 @@ public class EmergencyApp extends PhoneApp {
                 ? "smartphone.emergency.info_all" : "smartphone.emergency.info_admins"), UiKit.TEXT_2, w));
         col.addChild(new SosButton(w), s -> s.paddingVertical(6));
         col.addChild(new UiKit.LiveLabel(() -> armed()
-                ? Component.translatable("smartphone.emergency.confirm").withStyle(ChatFormatting.BOLD)
+                ? nl.smartphonemod.client.ui.PhoneFont.bold(Component.translatable("smartphone.emergency.confirm"))
                 : Component.translatable("smartphone.emergency.press"), UiKit.RED, w).centered());
 
         UiKit.ScrollList list = list("alerts", 3, true);
@@ -79,7 +79,7 @@ public class EmergencyApp extends PhoneApp {
                 UiKit.circle(g, cx, cy, 30 + pulse, UiKit.withAlpha(UiKit.RED, 0x40));
             }
             UiKit.circle(g, cx, cy, 31, isHovered() ? UiKit.shade(UiKit.RED, 1.15f) : UiKit.RED);
-            UiKit.bigText(g, Component.literal("SOS").withStyle(ChatFormatting.BOLD), cx - (int) (font.width("SOS") * 1.2f) - 2, cy - 9, 2.4f, UiKit.WHITE);
+            UiKit.bigText(g, nl.smartphonemod.client.ui.PhoneFont.bold(Component.literal("SOS")), cx - (int) (font.width("SOS") * 1.2f) - 2, cy - 9, 2.4f, UiKit.WHITE);
         }
     }
 }

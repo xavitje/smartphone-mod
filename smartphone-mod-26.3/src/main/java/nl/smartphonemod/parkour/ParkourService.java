@@ -159,11 +159,12 @@ public final class ParkourService {
             INVITES.clear();
             COURSES.clear();
             MARKERS.clear();
+            SPOTS.clear();
             BESTS.clear();
             CLAIMED.clear();
             server = null;
         });
-        ServerTickEvents.END_SERVER_TICK.register(ParkourService::tick);
+        ServerTickEvents.END_SERVER_TICK.register(nl.smartphonemod.server.Perf.timed("parkour", ParkourService::tick)::accept);
         ServerPlayConnectionEvents.DISCONNECT.register((h, s) -> s.execute(() -> drop(h.getPlayer().getUUID(), null)));
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof ServerPlayer p) drop(p.getUUID(), Component.translatable("smartphone.parkour.cancel.death"));
@@ -271,7 +272,15 @@ public final class ParkourService {
 
     static void rebuildMarkers() {
         MARKERS.clear();
+        SPOTS.clear();
         for (Course c : COURSES.values()) {
+            Map<Long, List<Spot>> spots = SPOTS.computeIfAbsent(c.dimension, k -> new HashMap<>());
+            java.util.function.BiConsumer<Course.Marker, ParticleOptions> spot = (m, type) -> {
+                if (m != null) spots.computeIfAbsent(net.minecraft.world.level.ChunkPos.pack(m.x >> 4, m.z >> 4), k -> new ArrayList<>()).add(new Spot(m, type));
+            };
+            spot.accept(c.start, ParticleTypes.HAPPY_VILLAGER);
+            for (Course.Marker m : c.checkpoints) spot.accept(m, ParticleTypes.ELECTRIC_SPARK);
+            spot.accept(c.finish, ParticleTypes.FIREWORK);
             Map<Long, Hit> map = MARKERS.computeIfAbsent(c.dimension, k -> new HashMap<>());
             if (c.start != null) map.put(c.start.packed(), new Hit(c, MarkerType.START, -1));
             for (int i = 0; i < c.checkpoints.size(); i++) map.put(c.checkpoints.get(i).packed(), new Hit(c, MarkerType.CHECKPOINT, i));
@@ -450,6 +459,14 @@ public final class ParkourService {
 
     static Run runOf(UUID uuid) {
         return RUNS.get(uuid);
+    }
+
+    public static int runCount() {
+        return RUNS.size();
+    }
+
+    public static int courseCount() {
+        return COURSES.size();
     }
 
     static Map<String, Course> courses() {
@@ -1046,26 +1063,31 @@ public final class ParkourService {
 
     // ------------------------------------------------------------------ particles & holograms
 
-    private static void markerParticles(MinecraftServer s) {
-        if (!SmartphoneConfig.get().parkourMarkerParticles) return;
-        for (Course c : COURSES.values()) {
-            ServerLevel level = level(c.dimension);
-            if (level == null) continue;
-            show(level, c.start, ParticleTypes.HAPPY_VILLAGER);
-            for (Course.Marker m : c.checkpoints) show(level, m, ParticleTypes.ELECTRIC_SPARK);
-            show(level, c.finish, ParticleTypes.FIREWORK);
-        }
-    }
+    /** Markers per dimension and chunk, so particles only look at markers near players. */
+    private record Spot(Course.Marker marker, ParticleOptions type) {}
+    private static final Map<String, Map<Long, List<Spot>>> SPOTS = new HashMap<>();
 
-    private static void show(ServerLevel level, Course.Marker m, ParticleOptions type) {
-        if (m == null) return;
-        Vec3 at = new Vec3(m.x + 0.5, m.y + 0.5, m.z + 0.5);
-        boolean near = false;
-        for (ServerPlayer p : level.players()) if (p.position().distanceToSqr(at) < 24 * 24) near = true;
-        if (!near) return;
-        if (level.getChunkSource().getChunkNow(m.x >> 4, m.z >> 4) == null) return;
-        Vec3 top = standPos(level, m);
-        level.sendParticles(type, top.x, top.y + 0.2, top.z, 4, 0.25, 0.1, 0.25, 0.01);
+    private static void markerParticles(MinecraftServer s) {
+        if (!SmartphoneConfig.get().parkourMarkerParticles || SPOTS.isEmpty()) return;
+        for (ServerLevel level : s.getAllLevels()) {
+            Map<Long, List<Spot>> spots = SPOTS.get(level.dimension().identifier().toString());
+            if (spots == null || level.players().isEmpty()) continue;
+            java.util.Set<Course.Marker> shown = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+            for (ServerPlayer p : level.players()) {
+                int cx = p.getBlockX() >> 4, cz = p.getBlockZ() >> 4;
+                for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+                    List<Spot> list = spots.get(net.minecraft.world.level.ChunkPos.pack(cx + dx, cz + dz));
+                    if (list == null) continue;
+                    for (Spot spot : list) {
+                        Course.Marker m = spot.marker();
+                        if (shown.contains(m) || p.position().distanceToSqr(m.x + 0.5, m.y + 0.5, m.z + 0.5) >= 24 * 24) continue;
+                        shown.add(m);
+                        Vec3 top = standPos(level, m);
+                        level.sendParticles(spot.type(), top.x, top.y + 0.2, top.z, 4, 0.25, 0.1, 0.25, 0.01);
+                    }
+                }
+            }
+        }
     }
 
     static ServerLevel level(String dimension) {

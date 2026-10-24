@@ -1,1 +1,319 @@
-{ "parent": "minecraft:block/orientable", "textures": { "top": "smartphone:block/storage_hub_top", "front": "smartphone:block/storage_hub_front", "side": "smartphone:block/storage_hub_side" } }
+{
+ "parent": "minecraft:block/block",
+ "textures": {
+  "particle": "smartphone:block/hub_frame",
+  "frame": "smartphone:block/hub_frame",
+  "side": "smartphone:block/hub_side",
+  "top": "smartphone:block/hub_top",
+  "display": "smartphone:block/hub_display",
+  "beacon": "smartphone:block/hub_beacon"
+ },
+ "elements": [
+  {
+   "from": [
+    1,
+    1,
+    1
+   ],
+   "to": [
+    15,
+    15,
+    15.9
+   ],
+   "faces": {
+    "north": {
+     "texture": "#display",
+     "uv": [
+      0,
+      0,
+      14,
+      14
+     ]
+    }
+   },
+   "light_emission": 9
+  },
+  {
+   "from": [
+    0,
+    15,
+    0
+   ],
+   "to": [
+    16,
+    16,
+    16
+   ],
+   "faces": {
+    "north": {
+     "texture": "#frame",
+     "uv": [
+      0,
+      0,
+      16,
+      1
+     ]
+    },
+    "south": {
+     "texture": "#frame",
+     "uv": [
+      0,
+      0,
+      16,
+      1
+     ]
+    },
+    "east": {
+     "texture": "#frame",
+     "uv": [
+      0,
+      0,
+      16,
+      1
+     ]
+    },
+    "west": {
+     "texture": "#frame",
+     "uv": [
+      0,
+      0,
+      16,
+      1
+     ]
+    },
+    "down": {
+     "texture": "#frame",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ]
+    },
+    "up": {
+     "texture": "#top",
+     "cullface": "up"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    0,
+    0
+   ],
+   "to": [
+    16,
+    1,
+    16
+   ],
+   "faces": {
+    "north": {
+     "texture": "#frame",
+     "uv": [
+      0,
+      15,
+      16,
+      16
+     ]
+    },
+    "south": {
+     "texture": "#frame",
+     "uv": [
+      0,
+      15,
+      16,
+      16
+     ]
+    },
+    "east": {
+     "texture": "#frame",
+     "uv": [
+      0,
+      15,
+      16,
+      16
+     ]
+    },
+    "west": {
+     "texture": "#frame",
+     "uv": [
+      0,
+      15,
+      16,
+      16
+     ]
+    },
+    "up": {
+     "texture": "#frame",
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ]
+    },
+    "down": {
+     "texture": "#frame",
+     "cullface": "down"
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    1,
+    0
+   ],
+   "to": [
+    1,
+    15,
+    16
+   ],
+   "faces": {
+    "north": {
+     "texture": "#frame",
+     "uv": [
+      15,
+      1,
+      16,
+      15
+     ]
+    },
+    "east": {
+     "texture": "#frame",
+     "uv": [
+      0,
+      1,
+      16,
+      15
+     ]
+    },
+    "west": {
+     "texture": "#side",
+     "uv": [
+      0,
+      1,
+      16,
+      15
+     ],
+     "cullface": "west"
+    },
+    "south": {
+     "texture": "#frame",
+     "uv": [
+      0,
+      1,
+      1,
+      15
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    15,
+    1,
+    0
+   ],
+   "to": [
+    16,
+    15,
+    16
+   ],
+   "faces": {
+    "north": {
+     "texture": "#frame",
+     "uv": [
+      0,
+      1,
+      1,
+      15
+     ]
+    },
+    "west": {
+     "texture": "#frame",
+     "uv": [
+      0,
+      1,
+      16,
+      15
+     ]
+    },
+    "east": {
+     "texture": "#side",
+     "uv": [
+      0,
+      1,
+      16,
+      15
+     ],
+     "cullface": "east"
+    },
+    "south": {
+     "texture": "#frame",
+     "uv": [
+      15,
+      1,
+      16,
+      15
+     ]
+    }
+   }
+  },
+  {
+   "from": [
+    1,
+    1,
+    15
+   ],
+   "to": [
+    15,
+    15,
+    16
+   ],
+   "faces": {
+    "south": {
+     "texture": "#side",
+     "uv": [
+      1,
+      1,
+      15,
+      15
+     ],
+     "cullface": "south"
+    }
+   }
+  },
+  {
+   "from": [
+    6,
+    16,
+    6
+   ],
+   "to": [
+    10,
+    16.25,
+    10
+   ],
+   "faces": {
+    "north": {
+     "texture": "#beacon"
+    },
+    "south": {
+     "texture": "#beacon"
+    },
+    "east": {
+     "texture": "#beacon"
+    },
+    "west": {
+     "texture": "#beacon"
+    },
+    "up": {
+     "texture": "#beacon"
+    }
+   },
+   "light_emission": 13
+  }
+ ]
+}

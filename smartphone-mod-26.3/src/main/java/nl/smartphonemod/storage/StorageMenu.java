@@ -124,6 +124,7 @@ public class StorageMenu extends AbstractContainerMenu {
             list.add(new S2C.StorageEntry(e.getKey(), e.getLongValue()));
         }
         if (hash == lastHash) return;
+        if (lastHash != 0) hub.displayDirty(); // contents changed: update the hub's own display soon
         lastHash = hash;
         ServerPlayNetworking.send(target, new S2C.StorageContents(containerId, list, r.linked(), r.unavailable(),
                 snap.usedSlots(), snap.totalSlots()));

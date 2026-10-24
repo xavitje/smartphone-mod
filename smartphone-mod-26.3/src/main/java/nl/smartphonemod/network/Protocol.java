@@ -18,7 +18,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * Bump {@link #VERSION} whenever any payload changes.
  */
 public final class Protocol {
-    public static final int VERSION = 7;
+    public static final int VERSION = 10;
 
     public record Check() implements CustomPacketPayload {
         public static final Check INSTANCE = new Check();
@@ -36,7 +36,11 @@ public final class Protocol {
 
     public static void register() {
         PayloadTypeRegistry.clientboundConfiguration().register(Check.ID, Check.CODEC);
-        ServerConfigurationConnectionEvents.CONFIGURE.register((handler, server) -> {
+        // Runs before Fabric's registry sync (same event, earlier phase): otherwise a client with an older version gets
+        // Fabric's vague "unknown registry entries" error instead of this message.
+        var early = SmartphoneMod.id("version_check");
+        ServerConfigurationConnectionEvents.BEFORE_CONFIGURE.addPhaseOrdering(early, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
+        ServerConfigurationConnectionEvents.BEFORE_CONFIGURE.register(early, (handler, server) -> {
             if (!ServerConfigurationNetworking.canSend(handler, Check.ID)) {
                 // Sent as a literal: the client may not have (the same) translations.
                 handler.disconnect(Component.literal("Smartphone mod\n\n").withStyle(ChatFormatting.GOLD)

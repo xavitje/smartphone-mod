@@ -216,6 +216,11 @@ public final class BankService {
                 ps.setLong(5, System.currentTimeMillis());
                 ps.executeUpdate();
             }
+            long requestId;
+            try (PreparedStatement ps = tx.prepareStatement("SELECT last_insert_rowid()"); ResultSet rs = ps.executeQuery()) {
+                requestId = rs.next() ? rs.getLong(1) : 0;
+            }
+            MessageService.insertRequestCard(tx, me, to, requestId, amount, memo); // also shows up in your chat
             return new TransferOutcome(Result.OK, to, PhoneDatabase.nameSync(tx, to), 0);
         }), player, (p, out) -> {
             switch (out.result()) {

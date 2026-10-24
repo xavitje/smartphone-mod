@@ -364,6 +364,80 @@ public final class C2S {
         @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }
 
+    public record CctvMode(String dimension, BlockPos pos, boolean always) implements CustomPacketPayload {
+        public static final Type<CctvMode> ID = typeOf("cctv_mode");
+        public static final StreamCodec<RegistryFriendlyByteBuf, CctvMode> CODEC = StreamCodec.composite(
+                ByteBufCodecs.stringUtf8(128), CctvMode::dimension, BlockPos.STREAM_CODEC, CctvMode::pos,
+                ByteBufCodecs.BOOL, CctvMode::always, CctvMode::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** "I'm standing at this ATM": the server answers with the balance for its screen. */
+    public record Typing(Conv conv) implements CustomPacketPayload {
+        public static final Type<Typing> ID = typeOf("typing");
+        public static final StreamCodec<RegistryFriendlyByteBuf, Typing> CODEC = StreamCodec.composite(Conv.CODEC, Typing::conv, Typing::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** What you are doing with your phone, for other players to see: 0 = nothing, 1 = using it, 2 = camera. */
+    public record PhoneUse(int state) implements CustomPacketPayload {
+        public static final Type<PhoneUse> ID = typeOf("phone_use");
+        public static final StreamCodec<RegistryFriendlyByteBuf, PhoneUse> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, PhoneUse::state, PhoneUse::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Biggest accepted video. Format: "SPV1", width, height, fps, frame count (ints), then per frame its length + a JPEG. */
+    public static final int MAX_VIDEO_BYTES = 1_500_000;
+
+    public record VideoUpload(byte[] data) implements CustomPacketPayload {
+        public static final Type<VideoUpload> ID = typeOf("video_upload");
+        public static final StreamCodec<RegistryFriendlyByteBuf, VideoUpload> CODEC = StreamCodec.composite(
+                ByteBufCodecs.byteArray(MAX_VIDEO_BYTES), VideoUpload::data, VideoUpload::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    public record VideoRequest(long id, boolean thumb) implements CustomPacketPayload {
+        public static final Type<VideoRequest> ID = typeOf("video_request");
+        public static final StreamCodec<RegistryFriendlyByteBuf, VideoRequest> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_LONG, VideoRequest::id, ByteBufCodecs.BOOL, VideoRequest::thumb, VideoRequest::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    public record VideoDelete(long id) implements CustomPacketPayload {
+        public static final Type<VideoDelete> ID = typeOf("video_delete");
+        public static final StreamCodec<RegistryFriendlyByteBuf, VideoDelete> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_LONG, VideoDelete::id, VideoDelete::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Share one of your videos in a conversation. */
+    public record ShareVideo(Conv conv, long id) implements CustomPacketPayload {
+        public static final Type<ShareVideo> ID = typeOf("share_video");
+        public static final StreamCodec<RegistryFriendlyByteBuf, ShareVideo> CODEC = StreamCodec.composite(
+                Conv.CODEC, ShareVideo::conv, ByteBufCodecs.VAR_LONG, ShareVideo::id, ShareVideo::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** A photo was taken with the flash on. */
+    public record Flash() implements CustomPacketPayload {
+        public static final Flash INSTANCE = new Flash();
+        public static final Type<Flash> ID = typeOf("flash");
+        public static final StreamCodec<RegistryFriendlyByteBuf, Flash> CODEC = StreamCodec.unit(INSTANCE);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Share where you are standing in a conversation (the server reads your position). */
+    public record ShareLocation(Conv conv) implements CustomPacketPayload {
+        public static final Type<ShareLocation> ID = typeOf("share_location");
+        public static final StreamCodec<RegistryFriendlyByteBuf, ShareLocation> CODEC = StreamCodec.composite(Conv.CODEC, ShareLocation::conv, ShareLocation::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    public record AtmPeek(BlockPos pos) implements CustomPacketPayload {
+        public static final Type<AtmPeek> ID = typeOf("atm_peek");
+        public static final StreamCodec<RegistryFriendlyByteBuf, AtmPeek> CODEC = StreamCodec.composite(BlockPos.STREAM_CODEC, AtmPeek::pos, AtmPeek::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
     public record CctvReplayRequest() implements CustomPacketPayload {
         public static final CctvReplayRequest INSTANCE = new CctvReplayRequest();
         public static final Type<CctvReplayRequest> ID = typeOf("cctv_replay_request");

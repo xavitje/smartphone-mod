@@ -26,6 +26,16 @@ public class ChatApp extends PhoneApp {
     private final String title;
     private boolean requested;
     private boolean scrollToBottom = true;
+    private boolean attachOpen;
+    private long lastTypingSent;
+    private boolean typingShown;
+
+    @Override
+    public java.util.function.Supplier<PhoneApp> reopener() {
+        Conv c = conv;
+        String t = title;
+        return () -> new ChatApp(c, t);
+    }
 
     public ChatApp(Conv conv, String title) {
         this.conv = conv;
@@ -44,7 +54,7 @@ public class ChatApp extends PhoneApp {
     @Override
     protected void build(LinearLayout col) {
         S2C.ChatThread thread = ClientPhoneState.thread != null && ClientPhoneState.thread.conv().equals(conv)
-                ? ClientPhoneState.thread : null;
+                ? ClientPhoneState.thread : ClientPhoneState.threads.get(conv); // cached copy until the fresh one arrives
         UiKit.Button info = conv.isGroup()
                 ? new UiKit.Button(34, 14, Component.translatable("smartphone.messages.info"), UiKit.Style.TINTED, UiKit.BLUE,
                 () -> phone.open(new GroupInfoApp(conv.group(), thread == null ? title : thread.title())))
@@ -54,11 +64,15 @@ public class ChatApp extends PhoneApp {
         if (thread == null) subtitle = Component.translatable("smartphone.loading");
         else if (conv.isGroup()) subtitle = Component.literal(String.join(", ", thread.members()));
         else subtitle = Component.translatable(thread.online() ? "smartphone.messages.online" : "smartphone.messages.offline");
+        String typist = typist();
+        if (typist != null) subtitle = conv.isGroup() ? Component.translatable("smartphone.messages.typing_name", typist)
+                : Component.translatable("smartphone.messages.typing");
         col.addChild(new UiKit.Label(Component.literal(UiKit.ellipsize(subtitle.getString(), w)), UiKit.TEXT_2, w));
 
         if (!requested) {
             requested = true;
             ClientPlayNetworking.send(new C2S.OpenThread(conv));
+            ClientPlayNetworking.send(C2S.BankRequest.INSTANCE); // to show whether payment requests are still open
         }
 
         UiKit.ScrollList list = list("thread", 3, true);
@@ -73,12 +87,23 @@ public class ChatApp extends PhoneApp {
             }
             SimpleDateFormat time = new SimpleDateFormat("dd-MM HH:mm");
             String lastSender = "";
-            for (S2C.MessageEntry m : thread.messages()) {
+            int lastMine = -1;
+            for (int i = 0; i < thread.messages().size(); i++) if (thread.messages().get(i).mine()) lastMine = i;
+            for (int i = 0; i < thread.messages().size(); i++) {
+                S2C.MessageEntry m = thread.messages().get(i);
                 boolean showName = conv.isGroup() && !m.mine() && !m.sender().equals(lastSender);
                 lastSender = m.mine() ? "" : m.sender();
-                rows.add(bubble(m, showName, Component.literal(time.format(new Date(m.timestamp())))));
+                Component when = Component.literal(time.format(new Date(m.timestamp())));
+                if (m.kind() == S2C.MessageEntry.PAY_REQUEST) rows.add(ChatCards.payRequest(this, m, showName, w));
+                else if (m.kind() == S2C.MessageEntry.LOCATION) rows.add(ChatCards.location(this, m, showName));
+                else if (m.kind() == S2C.MessageEntry.VIDEO) rows.add(ChatCards.video(this, m, showName));
+                else rows.add(bubble(m, showName, when));
+                if (i == lastMine && !conv.isGroup()) rows.add(ChatCards.meta(m.read()
+                        ? Component.translatable("smartphone.messages.read") : Component.translatable("smartphone.messages.delivered")));
             }
+            if (typist() != null) rows.add(ChatCards.typing());
         }
+        typingShown = typist() != null;
         list.rows(rows);
         if (scrollToBottom) {
             phone.afterLayout(list::scrollToBottom);
@@ -86,11 +111,69 @@ public class ChatApp extends PhoneApp {
         }
     }
 
+    /** Name of whoever is typing in this conversation right now, or null. */
+    private String typist() {
+        var e = ClientPhoneState.typing.get(conv);
+        return e != null && e.getValue() > System.currentTimeMillis() ? e.getKey() : null;
+    }
+
+    void refreshPhone() {
+        phone.refresh();
+    }
+
+    void openApp(PhoneApp app) {
+        phone.open(app);
+    }
+
+    @Override
+    protected void tick() {
+        String t = text("msg");
+        long now = System.currentTimeMillis();
+        if (!t.isEmpty() && now - lastTypingSent > 2500) {
+            lastTypingSent = now;
+            ClientPlayNetworking.send(new C2S.Typing(conv));
+        }
+        if (typingShown && typist() == null) phone.refresh(); // the "typing…" ran out
+    }
+
     @Override
     protected void buildBottom(LinearLayout bottom) {
+        if (attachOpen) {
+            // Photo and video on the first row; location (and a payment request in a direct chat) on the second.
+            int bw = (w - 3) / 2;
+            LinearLayout media = LinearLayout.horizontal().spacing(3);
+            media.addChild(new UiKit.Button(bw, 16, Component.translatable("smartphone.messages.attach.photo"), UiKit.Style.TINTED, UiKit.BLUE, () -> {
+                attachOpen = false;
+                phone.open(new PhotosApp(id -> ClientPlayNetworking.send(new C2S.SendMessage(conv, "", id))));
+            }));
+            media.addChild(new UiKit.Button(bw, 16, Component.translatable("smartphone.messages.attach.video"), UiKit.Style.TINTED, 0xFFFF375F, () -> {
+                attachOpen = false;
+                phone.open(PhotosApp.pickVideo(id -> ClientPlayNetworking.send(new C2S.ShareVideo(conv, id))));
+            }));
+            bottom.addChild(media);
+            LinearLayout other = LinearLayout.horizontal().spacing(3);
+            int ow = conv.isGroup() ? w : bw;
+            other.addChild(new UiKit.Button(ow, 16, Component.translatable("smartphone.messages.attach.location"), UiKit.Style.TINTED, UiKit.GREEN, () -> {
+                attachOpen = false;
+                ClientPlayNetworking.send(new C2S.ShareLocation(conv));
+                scrollToBottom = true;
+                phone.refresh();
+            }));
+            if (!conv.isGroup()) {
+                other.addChild(new UiKit.Button(bw, 16, Component.translatable("smartphone.messages.attach.request"), UiKit.Style.TINTED, UiKit.ORANGE, () -> {
+                    attachOpen = false;
+                    BankApp bank = new BankApp(1);
+                    bank.prefill("req_from", title);
+                    phone.open(bank);
+                }));
+            }
+            bottom.addChild(other);
+        }
         LinearLayout input = LinearLayout.horizontal().spacing(3);
-        input.addChild(new UiKit.Button(18, 18, Component.literal("+"), UiKit.Style.GREY, UiKit.BLUE,
-                () -> phone.open(new PhotosApp(id -> ClientPlayNetworking.send(new C2S.SendMessage(conv, "", id))))));
+        input.addChild(new UiKit.Button(18, 18, Component.literal(attachOpen ? "×" : "+"), UiKit.Style.GREY, UiKit.BLUE, () -> {
+            attachOpen = !attachOpen;
+            phone.refresh();
+        }));
         input.addChild(field("msg", w - 18 - 22 - 6, Component.translatable("smartphone.messages.placeholder"),
                 ClientPhoneState.serverInfo.maxMessageLength(), this::send));
         input.addChild(new UiKit.Button(22, 18, Component.literal("↑"), UiKit.Style.FILLED, UiKit.BLUE, this::send).radius(9));
@@ -113,7 +196,10 @@ public class ChatApp extends PhoneApp {
         if (update == PhoneScreen.Update.THREAD) {
             scrollToBottom = true;
             phone.refresh();
-        } else if (update == PhoneScreen.Update.PHOTO) {
+        } else if (update == PhoneScreen.Update.THREAD_TYPING) {
+            if (typist() != null && !typingShown) scrollToBottom = true;
+            phone.refresh();
+        } else if (update == PhoneScreen.Update.BANK || update == PhoneScreen.Update.PHOTO) {
             phone.refresh();
         }
     }

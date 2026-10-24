@@ -63,3 +63,51 @@ jar {
         rename { "${it}_$projectName" }
     }
 }
+
+// sqlite-jdbc ships native libraries for 24 platforms (Android, FreeBSD, ppc64, riscv…), about 9 MB of the jar.
+// After the jar is built, strip the nested sqlite jar down to the platforms Minecraft actually runs on:
+// Windows, macOS and Linux (glibc and musl) on x86_64 and arm64.
+def keptNatives = ['Windows/x86_64', 'Windows/aarch64', 'Mac/x86_64', 'Mac/aarch64',
+                   'Linux/x86_64', 'Linux/aarch64', 'Linux-Musl/x86_64', 'Linux-Musl/aarch64']
+
+static byte[] slimNestedJar(byte[] nested, List<String> kept) {
+    def out = new ByteArrayOutputStream()
+    new java.util.zip.ZipInputStream(new ByteArrayInputStream(nested)).withCloseable { zin ->
+        new java.util.zip.ZipOutputStream(out).withCloseable { zout ->
+            java.util.zip.ZipEntry e
+            while ((e = zin.nextEntry) != null) {
+                def n = e.name
+                if (n.startsWith('org/sqlite/native/') && !kept.any { k -> n.startsWith("org/sqlite/native/${k}/") }
+                        && !(n.count('/') <= 4 && n.endsWith('/') && kept.any { k -> "org/sqlite/native/${k}/".startsWith(n) })) continue
+                def ne = new java.util.zip.ZipEntry(n)
+                ne.time = e.time
+                zout.putNextEntry(ne)
+                zout.write(zin.readAllBytes())
+                zout.closeEntry()
+            }
+        }
+    }
+    return out.toByteArray()
+}
+
+jar {
+    doLast {
+        def file = archiveFile.get().asFile
+        def tmp = new File(file.parentFile, file.name + '.tmp')
+        new java.util.zip.ZipFile(file).withCloseable { zf ->
+            new java.util.zip.ZipOutputStream(new FileOutputStream(tmp)).withCloseable { zout ->
+                zf.entries().each { e ->
+                    byte[] data = zf.getInputStream(e).readAllBytes()
+                    if (e.name.startsWith('META-INF/jars/sqlite-jdbc')) data = slimNestedJar(data, keptNatives)
+                    def ne = new java.util.zip.ZipEntry(e.name)
+                    ne.time = e.time
+                    zout.putNextEntry(ne)
+                    zout.write(data)
+                    zout.closeEntry()
+                }
+            }
+        }
+        file.delete()
+        tmp.renameTo(file)
+    }
+}

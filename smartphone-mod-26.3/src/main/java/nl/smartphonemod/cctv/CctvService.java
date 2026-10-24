@@ -76,8 +76,8 @@ public final class CctvService {
             CctvRecorder.clear();
             server = null;
         });
-        ServerTickEvents.END_SERVER_TICK.register(CctvService::tick);
-        ServerTickEvents.END_SERVER_TICK.register(CctvRecorder::tick);
+        ServerTickEvents.END_SERVER_TICK.register(nl.smartphonemod.server.Perf.timed("cctv.view", CctvService::tick)::accept);
+        ServerTickEvents.END_SERVER_TICK.register(nl.smartphonemod.server.Perf.timed("cctv.recorder", CctvRecorder::tick)::accept);
         ServerPlayConnectionEvents.DISCONNECT.register((h, s) -> s.execute(() -> SESSIONS.remove(h.getPlayer().getUUID())));
         ServerPlayConnectionEvents.JOIN.register((h, sender, s) -> s.execute(() -> sendAccess(h.getPlayer())));
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
@@ -101,8 +101,8 @@ public final class CctvService {
         return id == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
     }
 
+    /** Only "always on" cameras keep their chunk loaded. */
     private static void keepLoaded(ServerLevel level, BlockPos pos, boolean on) {
-        if (!SmartphoneConfig.get().cctvKeepLoaded) return;
         ChunkPos c = ChunkPos.containing(pos);
         if (on) level.getChunkSource().addTicketWithRadius(KEEP, c, 2);
         else level.getChunkSource().removeTicketWithRadius(KEEP, c, 2);
@@ -113,29 +113,34 @@ public final class CctvService {
         if (!PhoneServer.isRunning()) return;
         PhoneServer.thenOnServer(PhoneServer.db().submit(c -> {
             List<String[]> rows = new ArrayList<>();
-            try (PreparedStatement ps = c.prepareStatement("SELECT dim, x, y, z FROM cctv_cameras"); ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) rows.add(new String[]{rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4)});
+            try (PreparedStatement ps = c.prepareStatement("SELECT dim, x, y, z, mode FROM cctv_cameras"); ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) rows.add(new String[]{rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5)});
             }
             return rows;
         }), rows -> {
-            int n = 0;
+            int n = 0, always = 0;
             for (String[] r : rows) {
                 ServerLevel level = level(r[0]);
                 if (level == null) continue;
                 BlockPos camPos = new BlockPos(Integer.parseInt(r[1]), Integer.parseInt(r[2]), Integer.parseInt(r[3]));
-                keepLoaded(level, camPos, true);
-                CctvRecorder.add(level, camPos);
+                boolean a = "1".equals(r[4]);
+                if (a) {
+                    keepLoaded(level, camPos, true);
+                    always++;
+                }
+                CctvRecorder.add(level, camPos, a);
                 n++;
             }
-            SmartphoneMod.LOGGER.info("CCTV: {} camera(s){}", n, SmartphoneConfig.get().cctvKeepLoaded ? " keep their chunks loaded" : "");
+            SmartphoneMod.LOGGER.info("CCTV: {} camera(s), {} always on, {} on motion detection", n, always, n - always);
         });
     }
 
     // ------------------------------------------------------------------ registry
 
-    static void cameraPlaced(ServerLevel level, CctvCameraBlockEntity cam) {
-        keepLoaded(level, cam.getBlockPos(), true);
-        CctvRecorder.add(level, cam.getBlockPos());
+    public static void cameraPlaced(ServerLevel level, CctvCameraBlockEntity cam) {
+        boolean always = "always".equalsIgnoreCase(SmartphoneConfig.get().cctvDefaultMode);
+        if (always) keepLoaded(level, cam.getBlockPos(), true);
+        CctvRecorder.add(level, cam.getBlockPos(), always);
         upsert(level, cam);
     }
 
@@ -143,8 +148,10 @@ public final class CctvService {
         if (!PhoneServer.isRunning()) return;
         String d = dim(level), name = cam.name(), owner = cam.owner() == null ? "" : cam.owner().toString();
         BlockPos p = cam.getBlockPos();
+        int mode = CctvRecorder.isAlways(level, p) ? 1 : 0;
         PhoneServer.db().submit(c -> {
-            try (PreparedStatement ps = c.prepareStatement("INSERT OR REPLACE INTO cctv_cameras(dim, x, y, z, name, owner) VALUES (?,?,?,?,?,?)")) {
+            try (PreparedStatement ps = c.prepareStatement("INSERT OR REPLACE INTO cctv_cameras(dim, x, y, z, name, owner, mode) VALUES (?,?,?,?,?,?,?)")) {
+                ps.setInt(7, mode);
                 ps.setString(1, d);
                 ps.setInt(2, p.getX());
                 ps.setInt(3, p.getY());
@@ -157,7 +164,7 @@ public final class CctvService {
     }
 
     static void cameraRemoved(ServerLevel level, BlockPos pos) {
-        keepLoaded(level, pos, false);
+        if (CctvRecorder.isAlways(level, pos)) keepLoaded(level, pos, false);
         CctvRecorder.remove(level, pos);
         for (var e : new ArrayList<>(SESSIONS.entrySet())) {
             if (e.getValue().camera().equals(pos) && e.getValue().level() == level) {
@@ -190,9 +197,9 @@ public final class CctvService {
         String myDim = dim(p.level());
         PhoneServer.then(PhoneServer.db().submit(c -> {
             List<String[]> rows = new ArrayList<>();
-            try (PreparedStatement ps = c.prepareStatement("SELECT dim, x, y, z, name FROM cctv_cameras ORDER BY name, x")) {
+            try (PreparedStatement ps = c.prepareStatement("SELECT dim, x, y, z, name, mode FROM cctv_cameras ORDER BY name, x")) {
                 try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) rows.add(new String[]{rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5)});
+                    while (rs.next()) rows.add(new String[]{rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6)});
                 }
             }
             return rows;
@@ -205,7 +212,8 @@ public final class CctvService {
                         && level.getBlockEntity(pos) instanceof CctvCameraBlockEntity;
                 int viewers = online && level.getBlockEntity(pos) instanceof CctvCameraBlockEntity cam ? cam.viewers() : 0;
                 String name = r[4] == null || r[4].isBlank() ? "Camera " + r[1] + ", " + r[2] + ", " + r[3] : r[4];
-                out.add(new S2C.CctvCamera(r[0], pos, name, online, viewers, r[0].equals(myDim)));
+                boolean active = online && CctvRecorder.isActive(level, pos);
+                out.add(new S2C.CctvCamera(r[0], pos, name, online, viewers, r[0].equals(myDim), "1".equals(r[5]), active));
             }
             ServerPlayNetworking.send(player, new S2C.CctvCameras(out));
         });
@@ -214,12 +222,39 @@ public final class CctvService {
     public static void rename(ServerPlayer p, String dimension, BlockPos pos, String name) {
         if (!CctvPerms.canManage(p)) return;
         ServerLevel level = level(dimension);
-        if (level == null || level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) == null) return;
+        if (level == null) return;
+        level.getChunk(pos.getX() >> 4, pos.getZ() >> 4); // motion cameras may sleep in an unloaded chunk
         if (level.getBlockEntity(pos) instanceof CctvCameraBlockEntity cam) {
             cam.setName(name);
             upsert(level, cam);
             sendList(p);
         }
+    }
+
+    /** Switches a camera between always on and motion detection. Works also when its chunk is not loaded. */
+    public static void setMode(ServerPlayer p, String dimension, BlockPos pos, boolean always) {
+        if (!CctvPerms.canManage(p) || !PhoneServer.isRunning()) return;
+        if (!nl.smartphonemod.server.Cooldowns.tryUse(p.getUUID(), "cctv_mode", 300)) return;
+        ServerLevel level = level(dimension);
+        if (level == null) return;
+        BlockPos at = pos.immutable();
+        PhoneServer.then(PhoneServer.db().submit(c -> {
+            try (PreparedStatement ps = c.prepareStatement("UPDATE cctv_cameras SET mode = ? WHERE dim = ? AND x = ? AND y = ? AND z = ?")) {
+                ps.setInt(1, always ? 1 : 0);
+                ps.setString(2, dimension);
+                ps.setInt(3, at.getX());
+                ps.setInt(4, at.getY());
+                ps.setInt(5, at.getZ());
+                return ps.executeUpdate();
+            }
+        }), p, (player, changed) -> {
+            if (changed == 0) return;
+            boolean was = CctvRecorder.isAlways(level, at);
+            CctvRecorder.add(level, at, always);
+            if (always && !was) keepLoaded(level, at, true);
+            if (!always && was) keepLoaded(level, at, false);
+            sendList(player);
+        });
     }
 
     // ------------------------------------------------------------------ watching

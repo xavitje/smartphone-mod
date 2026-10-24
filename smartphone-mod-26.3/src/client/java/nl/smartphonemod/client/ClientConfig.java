@@ -21,10 +21,16 @@ public final class ClientConfig {
     public boolean popups = true;
     public boolean previews = true;
     public boolean use24h = true;
+    /** Camera flash for photos (other players see it). */
+    public boolean cameraFlash = true;
     /** Ringtone for messages, one of ModSounds.RINGTONES. */
     public String ringtoneName = "classic";
     /** 0 = dark, 1 = light, 2 = automatic (light by day, dark at night in the world). */
     public int theme = 0;
+    /** Use Minecraft's own blocky font in the phone instead of the sharp phone font. */
+    public boolean classicFont = false;
+    /** Do not disturb: no sounds, vibration or pop-ups (emergency alerts still come through). */
+    public boolean doNotDisturb = false;
 
     private static ClientConfig instance = new ClientConfig();
 

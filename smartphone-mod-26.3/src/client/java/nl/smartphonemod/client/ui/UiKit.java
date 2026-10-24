@@ -102,6 +102,22 @@ public final class UiKit {
     /** Filled rectangle with rounded corners (scanline arcs, crisp at GUI scale). */
     public static void roundRect(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, int color) {
         r = Math.max(0, Math.min(r, Math.min(w, h) / 2));
+        if (r > 0 && hiRes()) {
+            // Draw the arcs at twice the GUI resolution: smoother corners on any GUI scale of 2 or more.
+            g.pose().pushMatrix();
+            g.pose().scale(0.5f, 0.5f);
+            roundRectRaw(g, 2 * x, 2 * y, 2 * w, 2 * h, 2 * r, color);
+            g.pose().popMatrix();
+            return;
+        }
+        roundRectRaw(g, x, y, w, h, r, color);
+    }
+
+    private static boolean hiRes() {
+        return Minecraft.getInstance().getWindow().getGuiScale() >= 2 && !nl.smartphonemod.client.ClientConfig.get().classicFont;
+    }
+
+    private static void roundRectRaw(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, int color) {
         if (r == 0) {
             g.fill(x, y, x + w, y + h, color);
             return;
@@ -117,6 +133,17 @@ public final class UiKit {
 
     /** Paints the area outside a rounded rectangle's corners (to "clip" something drawn as a square). */
     public static void cornerMask(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, int color) {
+        if (r > 0 && hiRes()) {
+            g.pose().pushMatrix();
+            g.pose().scale(0.5f, 0.5f);
+            cornerMaskRaw(g, 2 * x, 2 * y, 2 * w, 2 * h, 2 * r, color);
+            g.pose().popMatrix();
+            return;
+        }
+        cornerMaskRaw(g, x, y, w, h, r, color);
+    }
+
+    private static void cornerMaskRaw(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, int color) {
         for (int i = 0; i < r; i++) {
             double dy = r - i - 0.5;
             int inset = (int) Math.round(r - Math.sqrt(Math.max(0, r * r - dy * dy)));
@@ -150,6 +177,16 @@ public final class UiKit {
 
     public static void textCentered(GuiGraphicsExtractor g, Component text, int cx, int y, int color) {
         g.text(font(), text, cx - font().width(text) / 2, y, color, false);
+    }
+
+    /** A white "play" triangle centred on (cx, cy), {@code size} pixels high (the font has no ▶ glyph). */
+    public static void playIcon(GuiGraphicsExtractor g, int cx, int cy, int size, int color) {
+        int half = size / 2, x0 = cx - size / 3;
+        for (int i = 0; i <= half; i++) {
+            int len = Math.max(1, (int) Math.round((half - i) * 1.6));
+            g.fill(x0, cy - i, x0 + len, cy - i + 1, color);
+            if (i > 0) g.fill(x0, cy + i, x0 + len, cy + i + 1, color);
+        }
     }
 
     /** Draws text scaled up (e.g. big clock digits). */
@@ -424,6 +461,53 @@ public final class UiKit {
         }
     }
 
+    /** Vertical slider (0..1) drawn as a filling tile, like a phone's volume control. Click or drag to set. */
+    public static class VSlider extends Widget {
+        private final Component name;
+        private final java.util.function.Supplier<Float> get;
+        private final java.util.function.Consumer<Float> set;
+
+        public VSlider(int width, int height, Component name, java.util.function.Supplier<Float> get, java.util.function.Consumer<Float> set) {
+            super(width, height);
+            this.name = name;
+            this.get = get;
+            this.set = set;
+            this.active = true;
+        }
+
+        private void setFrom(double mouseY) {
+            float v = (float) Math.max(0, Math.min(1, (getY() + height - mouseY) / height));
+            set.accept(Math.round(v * 20) / 20f);
+        }
+
+        @Override
+        public void onClick(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+            setFrom(event.y());
+        }
+
+        @Override
+        protected void onDrag(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) {
+            setFrom(event.y());
+        }
+
+        @Override
+        protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+            float v = get.get();
+            roundRect(g, getX(), getY(), width, height, 9, isHovered() ? 0x55FFFFFF : 0x38FFFFFF);
+            int fill = Math.round(height * v);
+            if (fill > 0) {
+                g.enableScissor(getX(), getY() + height - fill, getX() + width, getY() + height);
+                roundRect(g, getX(), getY(), width, height, 9, 0xFFFFFFFF);
+                g.disableScissor();
+            }
+            String pct = Math.round(v * 100) + "%";
+            int c = v > 0.85f ? 0xFF111111 : 0xFFFFFFFF;
+            g.text(font(), pct, getX() + (width - font().width(pct)) / 2, getY() + 5, c, false);
+            String n = ellipsize(name.getString(), width - 4);
+            g.text(font(), n, getX() + (width - font().width(n)) / 2, getY() + height - 12, fill > 10 ? 0xFF111111 : 0xFFFFFFFF, false);
+        }
+    }
+
     /** App icon with label and a red badge. */
     public static class AppTile extends Widget {
         private final Identifier icon;
@@ -635,7 +719,7 @@ public final class UiKit {
             }
 
             public void draw(GuiGraphicsExtractor g, int x, int y, int width, boolean hovered, int mx, int my) {
-                g.text(font(), text.copy().withStyle(net.minecraft.ChatFormatting.BOLD), x + 2, y + 4, TEXT_2, false);
+                g.text(font(), PhoneFont.bold(text), x + 2, y + 4, TEXT_2, false);
             }
         };
     }

@@ -130,7 +130,7 @@ public final class MessageService {
 
     // ---------------------------------------------------------------- threads
 
-    private record ThreadResult(String title, List<UUID> members, List<String> memberNames, List<S2C.MessageEntry> messages) {}
+    private record ThreadResult(String title, List<UUID> members, List<String> memberNames, List<S2C.MessageEntry> messages, int markedRead) {}
 
     public static void openThread(ServerPlayer player, Conv conv) {
         UUID me = player.getUUID();
@@ -144,6 +144,10 @@ public final class MessageService {
                             : PhoneServer.online(conv.player()) != null;
                     ServerPlayNetworking.send(p, new S2C.ChatThread(conv, t.title(), online, t.memberNames(), t.messages()));
                     PhoneServer.sendUnread(p, false); // opening marked messages as read
+                    if (!conv.isGroup() && t.markedRead() > 0) { // read receipts: the other side may show "Read" now
+                        ServerPlayer other = PhoneServer.online(conv.player());
+                        if (other != null) ServerPlayNetworking.send(other, new S2C.ThreadRead(Conv.direct(me)));
+                    }
                 });
     }
 
@@ -153,7 +157,7 @@ public final class MessageService {
         List<S2C.MessageEntry> messages = new ArrayList<>();
         String myName = PhoneDatabase.nameSync(tx, me);
         try (PreparedStatement ps = tx.prepareStatement("""
-                SELECT sender, body, ts, photo_id FROM messages
+                SELECT sender, body, ts, photo_id, kind, data, is_read FROM messages
                 WHERE group_id = 0 AND ((sender = ?1 AND recipient = ?2) OR (sender = ?2 AND recipient = ?1))
                 ORDER BY id DESC LIMIT ?3""")) {
             ps.setString(1, me.toString());
@@ -162,18 +166,20 @@ public final class MessageService {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     boolean mine = me.toString().equals(rs.getString(1));
-                    messages.add(new S2C.MessageEntry(mine, mine ? myName : otherName, rs.getString(2), rs.getLong(4), rs.getLong(3)));
+                    messages.add(new S2C.MessageEntry(mine, mine ? myName : otherName, rs.getString(2), rs.getLong(4), rs.getLong(3),
+                            rs.getInt(5), rs.getString(6), mine && rs.getInt(7) == 1));
                 }
             }
         }
         Collections.reverse(messages);
+        int marked;
         try (PreparedStatement ps = tx.prepareStatement(
                 "UPDATE messages SET is_read = 1 WHERE recipient = ? AND sender = ? AND group_id = 0 AND is_read = 0")) {
             ps.setString(1, me.toString());
             ps.setString(2, other.toString());
-            ps.executeUpdate();
+            marked = ps.executeUpdate();
         }
-        return new ThreadResult(otherName, List.of(me, other), List.of(), messages);
+        return new ThreadResult(otherName, List.of(me, other), List.of(), messages, marked);
     }
 
     private static ThreadResult groupThread(Connection tx, UUID me, long group) throws SQLException {
@@ -189,7 +195,7 @@ public final class MessageService {
         List<S2C.MessageEntry> messages = new ArrayList<>();
         long maxId = 0;
         try (PreparedStatement ps = tx.prepareStatement("""
-                SELECT m.id, m.sender, m.body, m.ts, m.photo_id, a.name FROM messages m
+                SELECT m.id, m.sender, m.body, m.ts, m.photo_id, a.name, m.kind, m.data FROM messages m
                 LEFT JOIN accounts a ON a.uuid = m.sender
                 WHERE m.group_id = ? ORDER BY m.id DESC LIMIT ?""")) {
             ps.setLong(1, group);
@@ -199,7 +205,8 @@ public final class MessageService {
                     maxId = Math.max(maxId, rs.getLong(1));
                     boolean mine = me.toString().equals(rs.getString(2));
                     String sender = rs.getString(6);
-                    messages.add(new S2C.MessageEntry(mine, sender == null ? "?" : sender, rs.getString(3), rs.getLong(5), rs.getLong(4)));
+                    messages.add(new S2C.MessageEntry(mine, sender == null ? "?" : sender, rs.getString(3), rs.getLong(5), rs.getLong(4),
+                            rs.getInt(7), rs.getString(8), false));
                 }
             }
         }
@@ -211,7 +218,7 @@ public final class MessageService {
             ps.setString(3, me.toString());
             ps.executeUpdate();
         }
-        return new ThreadResult(name, members, memberNames, messages);
+        return new ThreadResult(name, members, memberNames, messages, 0);
     }
 
     // ---------------------------------------------------------------- sending
@@ -219,11 +226,60 @@ public final class MessageService {
     private record Stored(String title, List<UUID> recipients, boolean photoOk) {}
 
     public static void send(ServerPlayer sender, Conv conv, String rawBody, long photoId) {
+        String body = sanitize(rawBody, PhoneServer.config().maxMessageLength);
+        if (body.isEmpty() && photoId <= 0) return;
+        store(sender, conv, body, photoId, S2C.MessageEntry.TEXT, "");
+    }
+
+    /** Shares the sender's current position in a conversation, as a card with a "Navigate" button. */
+    public static void shareLocation(ServerPlayer sender, Conv conv) {
+        var pos = sender.blockPosition();
+        String data = sender.level().dimension().identifier() + "|" + pos.getX() + "|" + pos.getY() + "|" + pos.getZ();
+        store(sender, conv, "📍 " + pos.getX() + ", " + pos.getY() + ", " + pos.getZ(), 0, S2C.MessageEntry.LOCATION, data);
+    }
+
+    /** Lets the others in a conversation see "typing…" for a few seconds. */
+    public static void typing(ServerPlayer sender, Conv conv) {
+        UUID me = sender.getUUID();
+        if (!Cooldowns.tryUse(me, "typing", 1500)) return;
+        String name = sender.getName().getString();
+        if (!conv.isGroup()) {
+            ServerPlayer target = PhoneServer.online(conv.player());
+            if (target != null) ServerPlayNetworking.send(target, new S2C.Typing(Conv.direct(me), name));
+            return;
+        }
+        PhoneServer.then(PhoneServer.db().submit(c -> isMember(c, conv.group(), me) ? members(c, conv.group()) : List.<UUID>of()), sender, (p, members) -> {
+            for (UUID u : members) {
+                if (u.equals(me)) continue;
+                ServerPlayer target = PhoneServer.online(u);
+                if (target != null) ServerPlayNetworking.send(target, new S2C.Typing(conv, name));
+            }
+        });
+    }
+
+    /** Adds the card for a new payment request to the direct chat between requester and payer (inside the bank's transaction). */
+    static void insertRequestCard(java.sql.Connection tx, UUID requester, UUID payer, long requestId, long amount, String memo) throws SQLException {
+        try (PreparedStatement ps = tx.prepareStatement(
+                "INSERT INTO messages(sender, recipient, body, ts, is_read, group_id, photo_id, kind, data) VALUES (?,?,?,?,0,0,0,?,?)")) {
+            ps.setString(1, requester.toString());
+            ps.setString(2, payer.toString());
+            ps.setString(3, "◆ " + amount + (memo.isEmpty() ? "" : " · " + memo));
+            ps.setLong(4, System.currentTimeMillis());
+            ps.setInt(5, S2C.MessageEntry.PAY_REQUEST);
+            ps.setString(6, requestId + "|" + amount + "|" + memo);
+            ps.executeUpdate();
+        }
+    }
+
+    /** A video card ({@code data} = "id|frames|fps", checked by VideoService). */
+    static void shareVideo(ServerPlayer sender, Conv conv, String data) {
+        store(sender, conv, "▶ Video", 0, S2C.MessageEntry.VIDEO, data);
+    }
+
+    private static void store(ServerPlayer sender, Conv conv, String body, long photoId, int kind, String data) {
         var cfg = PhoneServer.config();
         UUID me = sender.getUUID();
         if (!conv.isGroup() && conv.player().equals(me)) return;
-        String body = sanitize(rawBody, cfg.maxMessageLength);
-        if (body.isEmpty() && photoId <= 0) return;
         if (!Cooldowns.tryUse(me, "message", cfg.messageCooldownMs)) {
             sender.sendOverlayMessage(Component.translatable("smartphone.error.slow_down").withStyle(ChatFormatting.YELLOW));
             return;
@@ -245,7 +301,7 @@ public final class MessageService {
                 recipients = List.of(conv.player());
             }
             try (PreparedStatement ps = tx.prepareStatement(
-                    "INSERT INTO messages(sender, recipient, body, ts, is_read, group_id, photo_id) VALUES (?,?,?,?,?,?,?)")) {
+                    "INSERT INTO messages(sender, recipient, body, ts, is_read, group_id, photo_id, kind, data) VALUES (?,?,?,?,?,?,?,?,?)")) {
                 ps.setString(1, me.toString());
                 ps.setString(2, conv.isGroup() ? "" : conv.player().toString());
                 ps.setString(3, body);
@@ -253,6 +309,8 @@ public final class MessageService {
                 ps.setInt(5, 0);
                 ps.setLong(6, conv.isGroup() ? conv.group() : 0);
                 ps.setLong(7, Math.max(0, photoId));
+                ps.setInt(8, kind);
+                ps.setString(9, data);
                 ps.executeUpdate();
             }
             if (conv.isGroup()) { // the sender has obviously read their own message

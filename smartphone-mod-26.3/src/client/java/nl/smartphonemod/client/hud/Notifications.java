@@ -22,6 +22,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * Corner pop-ups (like a phone's notification banners), notification sounds/vibration,
@@ -32,7 +33,12 @@ public final class Notifications {
     private static final long SHOW_MS = 4500, SLIDE_MS = 250;
     private static final int WIDTH = 150;
 
-    public record Note(String app, Component title, Component body, long time) {}
+    /** {@code link}: what a tap on the notification opens (null = the app itself). */
+    public record Note(String app, Component title, Component body, long time,
+                       Supplier<nl.smartphonemod.client.phone.PhoneApp> link) {}
+
+    /** The notification center: the last 40 notifications, newest first. */
+    public static final java.util.LinkedList<Note> HISTORY = new java.util.LinkedList<>();
 
     private static final Deque<Note> QUEUE = new ArrayDeque<>();
     private static final List<Note> SHOWING = new ArrayList<>();
@@ -51,15 +57,23 @@ public final class Notifications {
      * Plays the ringtone or vibration according to the Settings app.
      */
     public static void post(String app, Component title, Component body, boolean urgent) {
+        post(app, title, body, urgent, null);
+    }
+
+    public static void post(String app, Component title, Component body, boolean urgent,
+                            Supplier<nl.smartphonemod.client.phone.PhoneApp> link) {
         Minecraft mc = Minecraft.getInstance();
         ClientConfig cfg = ClientConfig.get();
         if (!cfg.previews && !urgent) body = Component.translatable("smartphone.notify.hidden_preview");
-        Note note = new Note(app, title, body, 0);
+        Note note = new Note(app, title, body, System.currentTimeMillis(), link);
+        HISTORY.addFirst(note);
+        while (HISTORY.size() > 40) HISTORY.removeLast();
+        if (cfg.doNotDisturb && !urgent) return; // kept in the notification center, but silent
         if (urgent) play(ModSounds.ALARM, 1.0f);
         else if (cfg.ringtone) play("messages".equals(app) ? ModSounds.ringtone(cfg.ringtoneName) : ModSounds.NOTIFY, 0.9f);
         else if (cfg.vibrate) play(ModSounds.VIBRATE, 0.5f);
 
-        if (mc.gui.screen() instanceof PhoneScreen phone) {
+        if (PhoneScreen.visible() instanceof PhoneScreen phone) {
             phone.banner(note, cfg.vibrate);
         } else if (cfg.popups || urgent) {
             QUEUE.add(note);
@@ -79,13 +93,22 @@ public final class Notifications {
     public static void render(GuiGraphicsExtractor g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.gui.hud.isHidden()) return;
+        nl.smartphonemod.client.ui.PhoneFont.push();
+        try {
+            renderCards(g, mc);
+        } finally {
+            nl.smartphonemod.client.ui.PhoneFont.pop();
+        }
+    }
+
+    private static void renderCards(GuiGraphicsExtractor g, Minecraft mc) {
         ClientConfig.updateTheme();
         long now = System.currentTimeMillis();
 
         // Promote queued notes (max 3 on screen).
         while (SHOWING.size() < 3 && !QUEUE.isEmpty()) {
             Note n = QUEUE.poll();
-            SHOWING.add(new Note(n.app(), n.title(), n.body(), now));
+            SHOWING.add(new Note(n.app(), n.title(), n.body(), now, n.link()));
         }
         SHOWING.removeIf(n -> now - n.time() > SHOW_MS + SLIDE_MS);
 
@@ -136,7 +159,8 @@ public final class Notifications {
         long target = ClientPhoneState.navigationTarget;
         if (target == 0) return;
         Minecraft mc = Minecraft.getInstance();
-        S2C.WaypointEntry wp = ClientPhoneState.waypoints.stream().filter(w -> w.id() == target).findFirst().orElse(null);
+        S2C.WaypointEntry wp = target == -1 ? ClientPhoneState.adhocTarget
+                : ClientPhoneState.waypoints.stream().filter(w -> w.id() == target).findFirst().orElse(null);
         if (wp == null || mc.player == null) return;
         boolean sameDim = wp.dimension().equals(mc.player.level().dimension().identifier().toString());
         double dx = wp.x() + 0.5 - mc.player.getX(), dz = wp.z() + 0.5 - mc.player.getZ();

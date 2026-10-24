@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit;
  * <p>The schema is versioned: {@link #migrate} upgrades older databases in place.
  */
 public final class PhoneDatabase {
-    static final int SCHEMA_VERSION = 5;
+    static final int SCHEMA_VERSION = 8;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
         java.lang.Thread t = new java.lang.Thread(r, "Smartphone-DB");
@@ -329,6 +329,30 @@ public final class PhoneDatabase {
                             ts      INTEGER NOT NULL,
                             PRIMARY KEY (course, uuid)
                         )""");
+                // --- version 6: per-camera mode (0 = motion detection, 1 = always on). Cameras that existed keep
+                // the old behaviour (always on) unless the server had turned cctvKeepLoaded off.
+                // --- version 7: chat cards (0 = text, 1 = payment request, 2 = shared location) with their data
+                // --- version 8: short videos from the camera
+                s.execute("""
+                        CREATE TABLE IF NOT EXISTS videos (
+                            id     INTEGER PRIMARY KEY AUTOINCREMENT,
+                            owner  TEXT NOT NULL,
+                            data   BLOB NOT NULL,
+                            thumb  BLOB NOT NULL,
+                            frames INTEGER NOT NULL,
+                            fps    INTEGER NOT NULL,
+                            ts     INTEGER NOT NULL
+                        )""");
+                s.execute("CREATE INDEX IF NOT EXISTS idx_videos_owner ON videos(owner, id)");
+                if (version < 7) {
+                    addColumn(tx, "messages", "kind", "INTEGER NOT NULL DEFAULT 0");
+                    addColumn(tx, "messages", "data", "TEXT NOT NULL DEFAULT ''");
+                }
+                if (version < 6) {
+                    boolean wasAlways = nl.smartphonemod.config.SmartphoneConfig.get().cctvKeepLoaded;
+                    addColumn(tx, "cctv_cameras", "mode", "INTEGER NOT NULL DEFAULT 0");
+                    if (!fresh && wasAlways) s.execute("UPDATE cctv_cameras SET mode = 1");
+                }
             }
             setMeta(tx, "schema_version", Integer.toString(SCHEMA_VERSION));
             return null;

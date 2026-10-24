@@ -31,14 +31,14 @@ import java.util.zip.DeflaterOutputStream;
 
 /**
  * Keeps the last 30 seconds of what happens around every camera, in memory only: entity positions, poses and
- * equipment (10 samples a second) and block changes. Nothing is written to disk. A watcher's client replays it
+ * equipment (5 samples a second) and block changes. Nothing is written to disk. A watcher's client replays it
  * in the real world, so it looks like Minecraft footage without being video.
  */
 public final class CctvRecorder {
     private CctvRecorder() {}
 
     public static final int FORMAT = 1;
-    static final int SAMPLE_TICKS = 2;
+    static final int SAMPLE_TICKS = 4;
     static final int SECONDS = 30;
     static final int MAX_FRAMES = SECONDS * 20 / SAMPLE_TICKS;
 
@@ -58,9 +58,15 @@ public final class CctvRecorder {
         /** Per entity id: hash of the last equipment we stored, and the last swing we saw. */
         final Map<Integer, Integer> equipHash = new HashMap<>();
         final Map<Integer, Object> lastSwing = new HashMap<>();
+        /** Always on, or motion detection (only active while a player is near or someone watches). */
+        boolean always;
+        /** Whether the camera recorded during the last sample. */
+        boolean active;
+        long lastActiveMs;
 
-        Buffer(BlockPos camera) {
+        Buffer(BlockPos camera, boolean always) {
             this.camera = camera;
+            this.always = always;
         }
     }
 
@@ -68,8 +74,44 @@ public final class CctvRecorder {
     private static final EquipmentSlot[] SLOTS = {EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND, EquipmentSlot.HEAD,
             EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
-    static void add(ServerLevel level, BlockPos pos) {
-        BUFFERS.computeIfAbsent(level, k -> new HashMap<>()).putIfAbsent(pos.immutable(), new Buffer(pos.immutable()));
+    static void add(ServerLevel level, BlockPos pos, boolean always) {
+        Buffer b = BUFFERS.computeIfAbsent(level, k -> new HashMap<>()).computeIfAbsent(pos.immutable(), k -> new Buffer(k, always));
+        b.always = always;
+    }
+
+    static boolean isAlways(ServerLevel level, BlockPos pos) {
+        Map<BlockPos, Buffer> m = BUFFERS.get(level);
+        Buffer b = m == null ? null : m.get(pos);
+        return b != null && b.always;
+    }
+
+    /** {total, always on, recording now} over all levels. */
+    public static int[] counts() {
+        int[] c = new int[3];
+        for (Map<BlockPos, Buffer> m : BUFFERS.values()) for (Buffer b : m.values()) {
+            c[0]++;
+            if (b.always) c[1]++;
+            if (b.active) c[2]++;
+        }
+        return c;
+    }
+
+    static boolean isActive(ServerLevel level, BlockPos pos) {
+        Map<BlockPos, Buffer> m = BUFFERS.get(level);
+        Buffer b = m == null ? null : m.get(pos);
+        return b != null && b.active;
+    }
+
+    /** A motion-detection camera wakes up when a player is within the radius (or someone is watching it). */
+    private static boolean motion(ServerLevel level, BlockPos c) {
+        int r = nl.smartphonemod.config.SmartphoneConfig.get().cctvMotionRadius;
+        if (level.getBlockEntity(c) instanceof CctvCameraBlockEntity cam && cam.viewers() > 0) return true;
+        for (net.minecraft.server.level.ServerPlayer p : level.players()) {
+            if (p.isSpectator()) continue;
+            double dx = p.getX() - (c.getX() + 0.5), dz = p.getZ() - (c.getZ() + 0.5), dy = p.getY() - c.getY();
+            if (dx * dx + dz * dz <= (double) r * r && Math.abs(dy) <= r) return true;
+        }
+        return false;
     }
 
     static void remove(ServerLevel level, BlockPos pos) {
@@ -100,7 +142,23 @@ public final class CctvRecorder {
             long tick = level.getGameTime();
             for (Buffer buf : levelEntry.getValue().values()) {
                 BlockPos c = buf.camera;
-                if (level.getChunkSource().getChunkNow(c.getX() >> 4, c.getZ() >> 4) == null) continue; // not loaded: nothing to see
+                if (level.getChunkSource().getChunkNow(c.getX() >> 4, c.getZ() >> 4) == null) { // not loaded: nothing to see
+                    buf.active = false;
+                    continue;
+                }
+                boolean on = buf.always || motion(level, c);
+                if (!on) {
+                    buf.active = false; // keep the last recording, so a rewind shows the last movement
+                    continue;
+                }
+                if (!buf.active && now - buf.lastActiveMs > 2000) { // woke up after a pause: start a fresh recording
+                    buf.frames.clear();
+                    buf.blocks.clear();
+                    buf.equipHash.clear();
+                    buf.lastSwing.clear();
+                }
+                buf.active = true;
+                buf.lastActiveMs = now;
                 List<EntitySample> samples = new ArrayList<>();
                 for (Entity e : level.getEntities((Entity) null, new AABB(c).inflate(r), CctvRecorder::recordable)) {
                     samples.add(sample(buf, e));
@@ -169,6 +227,7 @@ public final class CctvRecorder {
         int r = radius();
         for (Buffer buf : m.values()) {
             BlockPos c = buf.camera;
+            if (!buf.active) continue;
             if (Math.abs(c.getX() - pos.getX()) <= r && Math.abs(c.getY() - pos.getY()) <= r && Math.abs(c.getZ() - pos.getZ()) <= r) {
                 buf.blocks.addLast(new BlockChange(level.getGameTime(), pos.asLong(), Block.getId(old), Block.getId(now)));
                 if (buf.blocks.size() > 4096) buf.blocks.removeFirst();

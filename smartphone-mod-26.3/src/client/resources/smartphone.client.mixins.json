@@ -8,7 +8,10 @@
     "MouseHandlerMixin",
     "CameraMixin",
     "GameRendererMixin",
-    "LevelExtractorMixin"
+    "LevelExtractorMixin",
+    "FontMixin",
+    "LivingEntityRendererMixin",
+    "HumanoidModelMixin"
   ],
   "injectors": {
     "defaultRequire": 1

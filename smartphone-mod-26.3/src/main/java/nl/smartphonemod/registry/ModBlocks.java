@@ -25,11 +25,13 @@ public final class ModBlocks {
                     .mapColor(MapColor.METAL)
                     .strength(5.0f, 1200.0f) // blast-proof: it holds money
                     .requiresCorrectToolForDrops()
-                    .lightLevel(state -> 4)
+                    .lightLevel(state -> 6)
+                    .noOcclusion()
+                    .pushReaction(net.minecraft.world.level.material.PushReaction.IMMOVEABLE)
                     .sound(SoundType.METAL)));
 
     public static final Item ATM_ITEM = Registry.register(BuiltInRegistries.ITEM, ATM_ITEM_KEY,
-            new BlockItem(ATM, new Item.Properties().setId(ATM_ITEM_KEY).useBlockDescriptionPrefix()));
+            new net.minecraft.world.item.DoubleHighBlockItem(ATM, new Item.Properties().setId(ATM_ITEM_KEY).useBlockDescriptionPrefix()));
 
     public static final ResourceKey<Block> STORAGE_HUB_KEY = ResourceKey.create(Registries.BLOCK, SmartphoneMod.id("storage_hub"));
     public static final ResourceKey<Item> STORAGE_HUB_ITEM_KEY = ResourceKey.create(Registries.ITEM, SmartphoneMod.id("storage_hub"));
@@ -41,6 +43,7 @@ public final class ModBlocks {
                     .strength(3.5f, 6.0f)
                     .requiresCorrectToolForDrops()
                     .lightLevel(state -> 7)
+                    .noOcclusion()
                     .sound(SoundType.COPPER)));
 
     public static final Item STORAGE_HUB_ITEM = Registry.register(BuiltInRegistries.ITEM, STORAGE_HUB_ITEM_KEY,

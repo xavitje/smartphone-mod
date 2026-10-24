@@ -36,7 +36,7 @@ import java.util.List;
  * server, and every number shown came from it.
  */
 public class PhoneScreen extends Screen {
-    public enum Update { BANK, CONTACTS, THREAD, NEW_MESSAGE, UNREAD, MAP, MARKET, GALLERY, PHOTO, POSITIONS, ALERT, STORAGE, PARKOUR, CCTV }
+    public enum Update { BANK, CONTACTS, THREAD, THREAD_TYPING, NEW_MESSAGE, UNREAD, MAP, MARKET, GALLERY, PHOTO, POSITIONS, ALERT, STORAGE, PARKOUR, CCTV }
 
     public static final int DEFAULT_CASE = 0xFF333337;
     private static final int PAD = 5;
@@ -65,6 +65,27 @@ public class PhoneScreen extends Screen {
 
     public PhoneScreen() {
         this(new HomeApp());
+        restoreLast();
+    }
+
+    /** Where the phone was when it was put away (apps from home upward), kept for a few minutes. */
+    private static List<java.util.function.Supplier<PhoneApp>> lastPath = List.of();
+    private static long lastClosedAt;
+    private static final long REMEMBER_MS = 5 * 60 * 1000;
+
+    private void restoreLast() {
+        if (System.currentTimeMillis() - lastClosedAt > REMEMBER_MS) return;
+        for (var supplier : lastPath) {
+            PhoneApp app = supplier.get();
+            if (app == null) break;
+            app.phone = this;
+            stack.push(app);
+        }
+    }
+
+    /** Forget the remembered place (e.g. when the server says to open a specific app). */
+    public static void forgetLast() {
+        lastPath = List.of();
     }
 
     public PhoneScreen(PhoneApp first) {
@@ -85,6 +106,44 @@ public class PhoneScreen extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false; // a phone should not freeze the world in singleplayer
+    }
+
+    // ------------------------------------------------------------------ walk mode (see WalkMode)
+
+    private boolean minimized;
+    private long keyDownAt;
+
+    public void setMinimized(boolean m) {
+        minimized = m;
+    }
+
+    public int phoneX() {
+        return phoneX;
+    }
+
+    public int phoneY() {
+        return phoneY;
+    }
+
+    public int phoneW() {
+        return phoneW;
+    }
+
+    public int phoneH() {
+        return phoneH;
+    }
+
+    /** The phone that is showing: the open phone, or the small one in walk mode. */
+    public static PhoneScreen visible() {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.gui.screen() instanceof PhoneScreen p) return p;
+        return nl.smartphonemod.client.WalkMode.phone();
+    }
+
+    /** Draws the phone without dimming the world and without mouse hover (the small phone in walk mode). */
+    public void extractMini(GuiGraphicsExtractor g, float a) {
+        extractBackground(g, -1000, -1000, a);
+        extractRenderState(g, -1000, -1000, a);
     }
 
     public int appX() {
@@ -254,7 +313,7 @@ public class PhoneScreen extends Screen {
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
         PhoneApp app = current();
         boolean glass = app != null && app.transparent();
-        if (!glass) extractTransparentBackground(g);
+        if (!glass && !minimized) extractTransparentBackground(g);
         g.pose().pushMatrix();
         g.pose().translate(shakeX(), openOffsetY());
 
@@ -317,7 +376,7 @@ public class PhoneScreen extends Screen {
         drawStatusBar(g);
         drawHomeIndicator(g, mouseX, mouseY);
         drawBanner(g);
-        drawDropdown(g, mouseX, mouseY);
+        if (!minimized) drawDropdown(g, mouseX, mouseY);
         g.pose().popMatrix();
     }
 
@@ -401,12 +460,24 @@ public class PhoneScreen extends Screen {
         }
         if (overBanner(event.x(), event.y())) {
             String app = banner.app();
+            var link = banner.link();
             banner = null;
-            if ("messages".equals(app) && !(current() instanceof ChatApp)) open(new nl.smartphonemod.client.phone.apps.MessagesApp());
+            if (link != null && link.get() instanceof PhoneApp target) open(target);
+            else if ("messages".equals(app) && !(current() instanceof ChatApp)) open(new nl.smartphonemod.client.phone.apps.MessagesApp());
             else if (!(current() != null && app.equals(current().id()))) {
                 PhoneApp target = HomeApp.create(app);
                 if (target != null) open(target);
             }
+            UiKit.click();
+            return true;
+        }
+        if (event.y() >= screenY && event.y() <= screenY + 14 && insidePhone(event.x(), event.y()) && !(current() != null && current().transparent())) {
+            // Status bar: the left side opens the notification center, the right side the control center.
+            boolean left = event.x() < screenX + screenW / 2.0;
+            PhoneApp app = current();
+            if (left && app instanceof nl.smartphonemod.client.phone.apps.NotificationsApp
+                    || !left && app instanceof nl.smartphonemod.client.phone.apps.ControlCenterApp) back();
+            else open(left ? new nl.smartphonemod.client.phone.apps.NotificationsApp() : new nl.smartphonemod.client.phone.apps.ControlCenterApp());
             UiKit.click();
             return true;
         }
@@ -419,7 +490,29 @@ public class PhoneScreen extends Screen {
     }
 
     @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double dx, double dy) {
+        if (animating()) return true;
+        if (super.mouseScrolled(mouseX, mouseY, dx, dy)) return true;
+        return current() != null && insidePhone(mouseX, mouseY) && current().scrolled(dx, dy);
+    }
+
+    @Override
     public boolean keyPressed(KeyEvent event) {
+        // Escape goes one step back: out of a text field, out of an inner view, to the previous app, and only then away.
+        if (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) {
+            if (getFocused() instanceof PhoneField field && field.isFocused()) {
+                setFocused(null);
+                return true;
+            }
+            if (animating()) return true;
+            if (current() != null && current().handleBack()) return true;
+            if (canGoBack()) {
+                back();
+                return true;
+            }
+            onClose();
+            return true;
+        }
         if (getFocused() instanceof PhoneField field) {
             if (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_TAB && field.isFocused()) {
                 List<nl.smartphonemod.client.PlayerNames.Entry> m = dropdownEntries(field);
@@ -431,14 +524,32 @@ public class PhoneScreen extends Screen {
             if (event.isConfirmation() && field.enter()) return true;
             return super.keyPressed(event);
         }
-        // Not typing: the phone hotkey or the inventory key closes the phone, like Escape.
-        if (nl.smartphonemod.client.PhoneKeys.OPEN.matches(event) || minecraft.options.keyInventory.matches(event)) {
+        // Not typing: tap the phone hotkey to close the phone, hold it for walk mode (see tick / keyReleased).
+        if (nl.smartphonemod.client.PhoneKeys.OPEN.matches(event)) {
+            if (keyDownAt == 0) keyDownAt = System.currentTimeMillis();
+            return true;
+        }
+        // The inventory key closes the phone, like Escape.
+        if (minecraft.options.keyInventory.matches(event)) {
             onClose();
             return true;
         }
         if (current() != null && !animating() && current().keyPressed(event)) return true;
         return super.keyPressed(event);
     }
+
+    @Override
+    public boolean keyReleased(KeyEvent event) {
+        if (keyDownAt > 0 && nl.smartphonemod.client.PhoneKeys.OPEN.matches(event)) {
+            boolean tap = System.currentTimeMillis() - keyDownAt < WALK_HOLD_MS;
+            keyDownAt = 0;
+            if (tap) onClose();
+            return true;
+        }
+        return super.keyReleased(event);
+    }
+
+    private static final long WALK_HOLD_MS = 350;
 
     @Override
     public boolean charTyped(net.minecraft.client.input.CharacterEvent event) {
@@ -505,6 +616,11 @@ public class PhoneScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
+        if (keyDownAt > 0 && !minimized && System.currentTimeMillis() - keyDownAt >= WALK_HOLD_MS) {
+            keyDownAt = 0;
+            nl.smartphonemod.client.WalkMode.minimize(this);
+            return;
+        }
         if (minecraft.player != null && minecraft.player.tickCount % 20 == 0 && ClientConfig.updateTheme()) refresh();
         if (!pendingUpdates.isEmpty() && !animating() && current() != null) {
             List<Update> todo = new ArrayList<>(pendingUpdates);
@@ -516,6 +632,21 @@ public class PhoneScreen extends Screen {
 
     @Override
     public void removed() {
+        if (minimized) { // walk mode: the phone stays alive in the corner
+            super.removed();
+            return;
+        }
+        // Remember the path from the home screen to the current app.
+        List<java.util.function.Supplier<PhoneApp>> path = new ArrayList<>();
+        var it = stack.descendingIterator();
+        if (it.hasNext()) it.next(); // the home screen
+        while (it.hasNext()) {
+            var s = it.next().reopener();
+            if (s == null) break;
+            path.add(s);
+        }
+        lastPath = List.copyOf(path);
+        lastClosedAt = System.currentTimeMillis();
         for (PhoneApp app : stack) app.close();
         super.removed();
     }

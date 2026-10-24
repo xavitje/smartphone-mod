@@ -44,6 +44,7 @@ public final class SmartphoneMod implements ModInitializer {
         nl.smartphonemod.storage.StorageService.register();
         nl.smartphonemod.parkour.ParkourService.register();
         nl.smartphonemod.cctv.CctvService.register();
+        nl.smartphonemod.server.PhoneUseService.init();
 
         // One database per world, kept inside the world folder: <world>/smartphone/smartphone.db
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {
@@ -59,8 +60,9 @@ public final class SmartphoneMod implements ModInitializer {
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> PhoneServer.onJoin(handler.getPlayer()));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> PhoneServer.onLeave(handler.getPlayer()));
-        ServerTickEvents.END_SERVER_TICK.register(GpsService::tick);
-        ServerTickEvents.END_SERVER_TICK.register(EconomyService::tick);
+        ServerTickEvents.START_SERVER_TICK.register(s -> nl.smartphonemod.server.Perf.tick());
+        ServerTickEvents.END_SERVER_TICK.register(nl.smartphonemod.server.Perf.timed("gps", GpsService::tick)::accept);
+        ServerTickEvents.END_SERVER_TICK.register(nl.smartphonemod.server.Perf.timed("economy", EconomyService::tick)::accept);
         ServerTickEvents.END_SERVER_TICK.register(nl.smartphonemod.server.BackupService::tick);
         CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> {
             AdminCommands.register(dispatcher);

@@ -1,7 +1,21 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "smartphone:item/smartphone",
-    "tints": [ { "type": "minecraft:dye", "default": -13421769 } ]
+    "type": "minecraft:composite",
+    "models": [
+      {
+        "type": "minecraft:model",
+        "model": "smartphone:item/smartphone",
+        "tints": [
+          {
+            "type": "minecraft:dye",
+            "default": -13421769
+          }
+        ]
+      },
+      {
+        "type": "smartphone:phone_screen",
+        "base": "smartphone:item/smartphone"
+      }
+    ]
   }
 }

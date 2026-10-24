@@ -10,6 +10,11 @@ import net.minecraft.client.gui.layouts.LinearLayout;
  */
 public class CameraApp extends PhoneApp {
     @Override
+    public java.util.function.Supplier<PhoneApp> reopener() {
+        return null; // reopening the phone should not jump into the viewfinder
+    }
+
+    @Override
     public String id() {
         return "camera";
     }

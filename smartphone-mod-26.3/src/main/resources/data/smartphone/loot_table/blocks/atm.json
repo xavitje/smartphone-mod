@@ -2,9 +2,25 @@
   "type": "minecraft:block",
   "pools": [
     {
-      "condition": { "type": "minecraft:survives_explosion" },
-      "entries": [ { "type": "minecraft:item", "name": "smartphone:atm" } ],
-      "rolls": 1
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "smartphone:atm"
+        }
+      ],
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        },
+        {
+          "condition": "minecraft:block_state_property",
+          "block": "smartphone:atm",
+          "properties": {
+            "half": "lower"
+          }
+        }
+      ]
     }
   ],
   "random_sequence": "smartphone:blocks/atm"

@@ -47,6 +47,12 @@ public final class S2C {
     }
 
     /** The server validated the right-click: open the phone with this initial state. */
+    public record AtmBalance(long balance) implements CustomPacketPayload {
+        public static final Type<AtmBalance> ID = typeOf("atm_balance");
+        public static final StreamCodec<RegistryFriendlyByteBuf, AtmBalance> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_LONG, AtmBalance::balance, AtmBalance::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
     public record OpenPhone(long balance, int unread, int gpsMode) implements CustomPacketPayload {
         public static final Type<OpenPhone> ID = typeOf("open_phone");
         public static final StreamCodec<RegistryFriendlyByteBuf, OpenPhone> CODEC = StreamCodec.composite(
@@ -157,14 +163,37 @@ public final class S2C {
         @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }
 
-    public record MessageEntry(boolean mine, String sender, String body, long photoId, long timestamp) {
+    /**
+     * One chat message. {@code kind}: 0 text, 1 payment request card ({@code data} = "id|amount|memo"),
+     * 2 shared location ("dimension|x|y|z"). {@code read}: the other person has read it (own direct messages only).
+     */
+    public record MessageEntry(boolean mine, String sender, String body, long photoId, long timestamp, int kind, String data, boolean read) {
+        public static final int TEXT = 0, PAY_REQUEST = 1, LOCATION = 2, VIDEO = 3;
         public static final StreamCodec<RegistryFriendlyByteBuf, MessageEntry> CODEC = StreamCodec.composite(
                 ByteBufCodecs.BOOL, MessageEntry::mine,
                 STR, MessageEntry::sender,
                 STR, MessageEntry::body,
                 ByteBufCodecs.VAR_LONG, MessageEntry::photoId,
                 ByteBufCodecs.VAR_LONG, MessageEntry::timestamp,
+                ByteBufCodecs.VAR_INT, MessageEntry::kind,
+                STR, MessageEntry::data,
+                ByteBufCodecs.BOOL, MessageEntry::read,
                 MessageEntry::new);
+    }
+
+    /** The other person opened (read) the direct conversation: refresh it if it's on screen. */
+    public record ThreadRead(Conv conv) implements CustomPacketPayload {
+        public static final Type<ThreadRead> ID = typeOf("thread_read");
+        public static final StreamCodec<RegistryFriendlyByteBuf, ThreadRead> CODEC = StreamCodec.composite(Conv.CODEC, ThreadRead::conv, ThreadRead::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Someone is typing in a conversation (shown for a few seconds). */
+    public record Typing(Conv conv, String name) implements CustomPacketPayload {
+        public static final Type<Typing> ID = typeOf("typing");
+        public static final StreamCodec<RegistryFriendlyByteBuf, Typing> CODEC = StreamCodec.composite(
+                Conv.CODEC, Typing::conv, STR, Typing::name, Typing::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }
 
     /** History of one conversation (oldest first). For groups, {@code members} lists everyone. */
@@ -292,11 +321,22 @@ public final class S2C {
     }
 
     /** Your photos, newest first. {@code justTaken} is the id of a photo that was just saved (0 if none). */
-    public record GalleryData(List<Long> photos, long justTaken) implements CustomPacketPayload {
+    public record VideoEntry(long id, int frames, int fps) {
+        public static final StreamCodec<RegistryFriendlyByteBuf, VideoEntry> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_LONG, VideoEntry::id, ByteBufCodecs.VAR_INT, VideoEntry::frames, ByteBufCodecs.VAR_INT, VideoEntry::fps, VideoEntry::new);
+
+        public float seconds() {
+            return frames / (float) Math.max(1, fps);
+        }
+    }
+
+    public record GalleryData(List<Long> photos, long justTaken, List<VideoEntry> videos, long justRecorded) implements CustomPacketPayload {
         public static final Type<GalleryData> ID = typeOf("gallery_data");
         public static final StreamCodec<RegistryFriendlyByteBuf, GalleryData> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_LONG.apply(ByteBufCodecs.list()), GalleryData::photos,
                 ByteBufCodecs.VAR_LONG, GalleryData::justTaken,
+                VideoEntry.CODEC.apply(ByteBufCodecs.list()), GalleryData::videos,
+                ByteBufCodecs.VAR_LONG, GalleryData::justRecorded,
                 GalleryData::new);
         @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }
@@ -428,7 +468,9 @@ public final class S2C {
         @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }
 
-    public record CctvCamera(String dimension, net.minecraft.core.BlockPos pos, String name, boolean online, int viewers, boolean sameDim) {
+    /** {@code always}: always on (else motion detection); {@code active}: recording right now. */
+    public record CctvCamera(String dimension, net.minecraft.core.BlockPos pos, String name, boolean online, int viewers, boolean sameDim,
+                             boolean always, boolean active) {
         public static final StreamCodec<RegistryFriendlyByteBuf, CctvCamera> CODEC = StreamCodec.composite(
                 STR, CctvCamera::dimension,
                 net.minecraft.core.BlockPos.STREAM_CODEC, CctvCamera::pos,
@@ -436,6 +478,8 @@ public final class S2C {
                 ByteBufCodecs.BOOL, CctvCamera::online,
                 ByteBufCodecs.VAR_INT, CctvCamera::viewers,
                 ByteBufCodecs.BOOL, CctvCamera::sameDim,
+                ByteBufCodecs.BOOL, CctvCamera::always,
+                ByteBufCodecs.BOOL, CctvCamera::active,
                 CctvCamera::new);
     }
 
@@ -471,6 +515,30 @@ public final class S2C {
                 net.minecraft.core.BlockPos.STREAM_CODEC, CctvRecording::pos,
                 ByteBufCodecs.byteArray(8 * 1024 * 1024), CctvRecording::data,
                 CctvRecording::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Another player started or stopped using their phone (see C2S.PhoneUse). */
+    public record PhoneUse(int entityId, int state) implements CustomPacketPayload {
+        public static final Type<PhoneUse> ID = typeOf("phone_use_state");
+        public static final StreamCodec<RegistryFriendlyByteBuf, PhoneUse> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, PhoneUse::entityId, ByteBufCodecs.VAR_INT, PhoneUse::state, PhoneUse::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** A nearby player took a photo with the flash on. */
+    public record Flash(int entityId) implements CustomPacketPayload {
+        public static final Type<Flash> ID = typeOf("flash_fx");
+        public static final StreamCodec<RegistryFriendlyByteBuf, Flash> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, Flash::entityId, Flash::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** A video (or only its first frame, as thumbnail). See C2S.VideoUpload for the format. */
+    public record VideoData(long id, boolean thumb, byte[] data) implements CustomPacketPayload {
+        public static final Type<VideoData> ID = typeOf("video_data");
+        public static final StreamCodec<RegistryFriendlyByteBuf, VideoData> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_LONG, VideoData::id, ByteBufCodecs.BOOL, VideoData::thumb,
+                ByteBufCodecs.byteArray(C2S.MAX_VIDEO_BYTES), VideoData::data, VideoData::new);
         @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }
 }

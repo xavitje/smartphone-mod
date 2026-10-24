@@ -50,6 +50,12 @@ public class SettingsApp extends PhoneApp {
                     phone.refresh();
                 }));
         rows.add(UiKit.textRow(Component.translatable("smartphone.settings.theme.hint"), UiKit.TEXT_3));
+        rows.add(segmentRow(new String[]{"smartphone.settings.font.modern", "smartphone.settings.font.classic"},
+                () -> cfg.classicFont ? 1 : 0, i -> {
+                    cfg.classicFont = i == 1;
+                    ClientConfig.save();
+                    phone.refresh();
+                }));
         rows.add(UiKit.headerRow(Component.translatable("smartphone.settings.wallpaper")));
         rows.add(wallpaperRow());
 

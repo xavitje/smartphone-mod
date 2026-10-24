@@ -19,6 +19,7 @@ public final class PhoneKeys {
     public static void register() {}
 
     public static void tick(Minecraft mc) {
+        if (WalkMode.active()) return; // WalkMode reads the key itself
         while (OPEN.consumeClick()) {
             if (CameraMode.active()) {
                 CameraMode.exitToPhone();

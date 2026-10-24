@@ -82,6 +82,10 @@ public final class PhotoService {
     }
 
     private static void gallery(ServerPlayer player, long deleteId, long justTaken) {
+        gallery(player, deleteId, justTaken, 0);
+    }
+
+    static void gallery(ServerPlayer player, long deleteId, long justTaken, long justRecorded) {
         UUID me = player.getUUID();
         PhoneServer.then(PhoneServer.db().submit(c -> {
             if (deleteId > 0) {
@@ -98,8 +102,18 @@ public final class PhotoService {
                     while (rs.next()) ids.add(rs.getLong(1));
                 }
             }
-            return ids;
-        }), player, (p, ids) -> ServerPlayNetworking.send(p, new S2C.GalleryData(ids, justTaken)));
+            return new Object[]{ids, VideoService.list(c, me)};
+        }), player, (p, r) -> ServerPlayNetworking.send(p, new S2C.GalleryData(castIds(r[0]), justTaken, castVideos(r[1]), justRecorded)));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Long> castIds(Object o) {
+        return (List<Long>) o;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<S2C.VideoEntry> castVideos(Object o) {
+        return (List<S2C.VideoEntry>) o;
     }
 
     /** Sends a photo, but only to its owner or to someone who received it in a conversation. */

@@ -28,6 +28,9 @@ public final class CameraMode {
     private static final float MIN_ZOOM = 1f, MAX_ZOOM = 8f;
 
     private static boolean active;
+    /** Video instead of photo (V), and whether the flash fires for photos (F, remembered in the settings). */
+    private static boolean videoMode;
+    private static boolean vWasDown, fWasDown;
     private static float zoom = 1f, shownZoom = 1f;
     private static long flashAt, enteredAt;
     private static int photosTaken;
@@ -59,7 +62,12 @@ public final class CameraMode {
         mc.gui.setScreen(screen);
     }
 
+    public static boolean videoMode() {
+        return videoMode;
+    }
+
     public static void stop() {
+        if (VideoRecorder.recording()) VideoRecorder.stop();
         active = false;
         zoom = shownZoom = 1f;
     }
@@ -68,6 +76,15 @@ public final class CameraMode {
         if (!active || CameraCapture.busy() || System.currentTimeMillis() - enteredAt < 300) return;
         Minecraft mc = Minecraft.getInstance();
         float[] r = viewfinderFraction(mc);
+        if (videoMode) {
+            if (VideoRecorder.recording()) {
+                VideoRecorder.stop();
+                photosTaken++;
+            } else {
+                VideoRecorder.start(r[0], r[1], r[2], r[3]);
+            }
+            return;
+        }
         CameraCapture.startCropped(r[0], r[1], r[2], r[3]);
         photosTaken++;
     }
@@ -75,6 +92,7 @@ public final class CameraMode {
     /** Called by CameraCapture once the photo is stored. */
     static void photoTaken() {
         flashAt = System.currentTimeMillis();
+        if (ClientConfig.get().cameraFlash && ClientPlayNetworking.canSend(C2S.Flash.ID)) ClientPlayNetworking.send(C2S.Flash.INSTANCE);
     }
 
     public static void scroll(double amount) {
@@ -97,6 +115,25 @@ public final class CameraMode {
         if (!hasPhone(mc)) {
             stop();
             return;
+        }
+        VideoRecorder.tick();
+        if (mc.gui.screen() == null) {
+            // Arrow keys (free in vanilla, unlike letters): left/right = photo/video (not while recording), up = flash.
+            boolean left = com.mojang.blaze3d.platform.InputConstants.isKeyDown(com.mojang.blaze3d.platform.InputConstants.KEY_LEFT);
+            boolean right = com.mojang.blaze3d.platform.InputConstants.isKeyDown(com.mojang.blaze3d.platform.InputConstants.KEY_RIGHT);
+            boolean v = left || right;
+            boolean f = com.mojang.blaze3d.platform.InputConstants.isKeyDown(com.mojang.blaze3d.platform.InputConstants.KEY_UP);
+            if (v && !vWasDown && !VideoRecorder.recording() && videoMode != right) {
+                videoMode = right;
+                UiKit.click();
+            }
+            if (f && !fWasDown && !videoMode) {
+                ClientConfig.get().cameraFlash = !ClientConfig.get().cameraFlash;
+                ClientConfig.save();
+                UiKit.click();
+            }
+            vWasDown = v;
+            fWasDown = f;
         }
         var screen = mc.gui.screen();
         if (screen instanceof PauseScreen) {
@@ -181,16 +218,33 @@ public final class CameraMode {
         g.fill(cx + b - l, cy + b - 1, cx + b, cy + b, bc);
         g.fill(cx + b - 1, cy + b - l, cx + b, cy + b, bc);
 
-        // Shutter on the right edge, zoom chip, "PHOTO" label
+        // Shutter on the right edge (red for video, a square while recording), zoom chip, mode label
         UiKit.circle(g, x + w - 18, cy, 11, 0xFFFFFFFF);
         UiKit.circle(g, x + w - 18, cy, 9, 0xFF000000);
-        UiKit.circle(g, x + w - 18, cy, 8, 0xFFFFFFFF);
+        if (!videoMode) UiKit.circle(g, x + w - 18, cy, 8, 0xFFFFFFFF);
+        else if (!VideoRecorder.recording()) UiKit.circle(g, x + w - 18, cy, 8, 0xFFFF3B30);
+        else UiKit.roundRect(g, x + w - 23, cy - 5, 10, 10, 2, 0xFFFF3B30);
         String z = String.format(java.util.Locale.ROOT, "%.1f×", shownZoom);
         int zw = mc.font.width(z) + 8;
         UiKit.roundRect(g, cx - zw / 2, y + h - 18, zw, 12, 6, 0x88000000);
         g.text(mc.font, z, cx - zw / 2 + 4, y + h - 16, 0xFFFFD60A, false);
-        Component label = Component.translatable("smartphone.camera.photo");
-        g.text(mc.font, label, cx - mc.font.width(label) / 2, y + 5, 0xFFFFD60A, true);
+        if (VideoRecorder.recording()) {
+            float s = VideoRecorder.seconds();
+            String t = String.format(java.util.Locale.ROOT, "%d:%02d / 0:%02d", (int) s / 60, (int) s % 60, VideoRecorder.MAX_SECONDS);
+            int tw = mc.font.width(t) + 18;
+            UiKit.roundRect(g, cx - tw / 2, y + 4, tw, 12, 6, 0xCCFF3B30);
+            if ((System.currentTimeMillis() / 500) % 2 == 0) UiKit.circle(g, cx - tw / 2 + 7, y + 10, 2, 0xFFFFFFFF);
+            g.text(mc.font, t, cx - tw / 2 + 13, y + 6, 0xFFFFFFFF, false);
+        } else {
+            Component photo = Component.translatable("smartphone.camera.photo"), video = Component.translatable("smartphone.camera.video");
+            int gap = 10, pw = mc.font.width(photo), vw = mc.font.width(video), lx = cx - (pw + gap + vw) / 2;
+            g.text(mc.font, photo, lx, y + 5, videoMode ? 0xAAFFFFFF : 0xFFFFD60A, true);
+            g.text(mc.font, video, lx + pw + gap, y + 5, videoMode ? 0xFFFFD60A : 0xAAFFFFFF, true);
+            if (!videoMode) {
+                String fl = "⚡ " + Component.translatable(ClientConfig.get().cameraFlash ? "smartphone.camera.flash_on" : "smartphone.camera.flash_off").getString();
+                g.text(mc.font, fl, x + 16, y + 5, ClientConfig.get().cameraFlash ? 0xFFFFD60A : 0xAAFFFFFF, true);
+            }
+        }
 
         // Last photo thumbnail (bottom left)
         long last = ClientPhoneState.photos.isEmpty() ? 0 : ClientPhoneState.photos.get(0);
