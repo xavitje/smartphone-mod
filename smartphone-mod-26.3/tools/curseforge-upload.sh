@@ -24,7 +24,8 @@ upload() { # jar, loader, relations-json
   meta=$(jq -n --rawfile log "$CHANGELOG" --arg name "Smartphone Plus $VERSION" --arg type "${RELEASE_TYPE:-release}" \
     --arg loader "$loader" --argjson rel "$relations" \
     '{changelog: $log, changelogType: "markdown", displayName: $name, releaseType: $type,
-      gameVersionNames: ["26.3", $loader, "Client", "Server"], relations: {projects: $rel}}')
+      gameVersionNames: ["26.3", $loader, "Client", "Server"]}
+      + (if ($rel | length) > 0 then {relations: {projects: $rel}} else {} end)') # CurseForge refuses an empty list
   echo "$jar: $meta" | head -c 400; echo
   [ "${DRY_RUN:-}" = 1 ] && return
   local out
