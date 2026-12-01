@@ -1,0 +1,25 @@
+name: Upload to CurseForge
+on:
+  workflow_dispatch:
+    inputs:
+      release_type:
+        description: release, beta or alpha
+        type: choice
+        options: [release, beta, alpha]
+        default: release
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - run: ./gradlew build --no-daemon
+        working-directory: smartphone-mod-26.3
+      - run: tools/curseforge-upload.sh
+        working-directory: smartphone-mod-26.3
+        env:
+          CF_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          RELEASE_TYPE: ${{ inputs.release_type }}
