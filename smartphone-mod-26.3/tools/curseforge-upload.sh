@@ -4,6 +4,13 @@ set -euo pipefail
 PROJECT=1757662
 VERSION=$(grep '^version=' gradle.properties | cut -d= -f2)
 CHANGELOG="changelogs/$VERSION.md"
+if [ "${CHECK_ONLY:-}" = true ]; then # token works and CurseForge knows every version name we send; uploads nothing
+  versions=$(curl -sS --fail-with-body -H "X-Api-Token: $CF_TOKEN" https://minecraft.curseforge.com/api/game/versions)
+  for n in 26.3 Fabric NeoForge Client Server; do
+    echo "$versions" | jq -e --arg n "$n" 'any(.[]; .name == $n)' >/dev/null && echo "ok: $n" || { echo "unknown version name: $n"; exit 1; }
+  done
+  exit 0
+fi
 [ -f "$CHANGELOG" ] || { echo "Missing $CHANGELOG"; exit 1; }
 
 upload() { # jar, loader, relations-json

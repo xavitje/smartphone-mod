@@ -7,6 +7,10 @@ on:
         type: choice
         options: [release, beta, alpha]
         default: release
+      check_only:
+        description: only check the token and version names, upload nothing
+        type: boolean
+        default: false
 jobs:
   upload:
     runs-on: ubuntu-latest
@@ -17,9 +21,11 @@ jobs:
           distribution: temurin
           java-version: 25
       - run: ./gradlew build --no-daemon
+        if: ${{ !inputs.check_only }}
         working-directory: smartphone-mod-26.3
       - run: tools/curseforge-upload.sh
         working-directory: smartphone-mod-26.3
         env:
           CF_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
           RELEASE_TYPE: ${{ inputs.release_type }}
+          CHECK_ONLY: ${{ inputs.check_only }}
