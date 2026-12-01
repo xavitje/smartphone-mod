@@ -21,8 +21,16 @@ public final class ClientConfig {
     public boolean popups = true;
     public boolean previews = true;
     public boolean use24h = true;
+    /** Draw the lock screen on the phone you hold (off = a plain dark phone, e.g. for shader packs that show it wrong). */
+    public boolean screenInHand = true;
     /** Camera flash for photos (other players see it). */
     public boolean cameraFlash = true;
+    /** Pinned notes on screen: 0 = sticky notes, 1 = clean (compact dark cards). */
+    public int notesStyle = 0;
+    /** Size of pinned notes on screen (0.5 .. 1.5). */
+    public float notesScale = 1f;
+    /** Structure families hidden on the world map (filter panel). */
+    public java.util.List<String> hiddenStructures = new java.util.ArrayList<>();
     /** Ringtone for messages, one of ModSounds.RINGTONES. */
     public String ringtoneName = "classic";
     /** 0 = dark, 1 = light, 2 = automatic (light by day, dark at night in the world). */

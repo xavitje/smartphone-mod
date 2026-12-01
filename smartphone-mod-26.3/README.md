@@ -1,4 +1,4 @@
-# Smartphone Plus (Fabric, Minecraft 26.3) – versie 2.9.2
+# Smartphone Plus (Fabric, Minecraft 26.3) – versie 2.12.1
 
 Een moderne in-game smartphone met twaalf apps en een pinautomaat die diamanten omzet in
 digitaal saldo. De server is altijd de enige autoriteit: de client toont gegevens en stuurt
@@ -7,7 +7,7 @@ verzoeken, maar bepaalt nooit uitkomsten.
 ## Installeren
 
 1. Zet Fabric Loader 0.19.5 of nieuwer en **Fabric API** (0.162.0+26.3 of nieuwer) in `mods/`.
-2. Zet `smartphone-2.9.2.jar` in `mods/`, zowel op de server als bij elke speler.
+2. Zet `smartphone-2.12.5.jar` in `mods/`, zowel op de server als bij elke speler.
    SQLite zit al in de jar, dus verder hoeft er niets geïnstalleerd te worden.
    **Server en spelers moeten precies dezelfde versie hebben.** Heeft een speler een andere versie,
    dan weigert de server hem bij het inloggen. Hij krijgt dan een melding welke versie hij nodig heeft
@@ -16,9 +16,11 @@ verzoeken, maar bepaalt nooit uitkomsten.
    Saldo's, afschriften en berichten blijven behouden, en de oude zichtbaarheid wordt de nieuwe privacymodus.
 
 **Recepten**
-- Smartphone: ijzerstaven rond een glaspaneel, met redstone en een koperstaaf.
+- Smartphone: `IGI / IRI / ICI` (I = ijzerstaaf, G = glaspaneel, R = redstone, C = koperstaaf).
+- Alle recepten staan in het receptenboek zodra je een van de ingrediënten hebt (sinds 2.12.1).
 - Pinautomaat: ijzerblokken, glaspanelen, een diamant en een redstoneblok. Hij is 2 blokken hoog, dus boven de plek moet ruimte zijn.
 - Opslaghub: `IGI / CEC / IRI` (I = ijzerstaaf, G = glaspaneel, C = kist, E = enderparel, R = redstone).
+- Slimme schakelaar: `ICI / RGR / III` (I = ijzerstaaf, C = koperstaaf, R = redstone, G = glaspaneel) → 2 stuks.
 - Koppeltool: een stok, een koperstaaf en een amethistscherf schuin onder elkaar (zoals een zwaard).
 - Telefoonhoesje: combineer de telefoon met een of meer kleurstoffen in het craftingvenster.
   De kleur zie je op het 3D-model in je hand en als rand om het scherm.
@@ -32,10 +34,12 @@ verzoeken, maar bepaalt nooit uitkomsten.
 | **Kaart** | Een minimap in blokkleuren met spelers als stip, waarbij vrienden een groene ster krijgen. **Waypoints** kun je opslaan op je huidige positie. Met **Navigeer** verschijnt een kompas met afstand bovenin je scherm, ook als de telefoon dicht is. |
 | **Marktplaats** | Je biedt items aan uit je inventaris. De server houdt het item in bewaring (escrow). Een koper betaalt via de bank en krijgt het item direct, of bij de volgende login als hij offline was. Je kunt items ook weer terugnemen. |
 | **Camera** | De telefoon gaat dwars voor je beeld als zoeker en **je kunt gewoon blijven lopen en rondkijken**, bijvoorbeeld om iets te volgen dat beweegt. Linksklik maakt de foto, met het scrollwiel zoom je in (tot 8×), en rechtsklik, Esc of P brengt je terug naar de telefoon. De foto bevat precies wat in de zoeker staat. Hij komt in **Foto's** en kun je in een chat of groep delen. |
+| **Bellen** | Gewoon bellen of videobellen met andere spelers, waar ze ook zijn (ook in een andere dimensie). Met Simple Voice Chat hoor je elkaar. Bij video zie je hun gezicht (hun eigen skin, hun hoofd beweegt mee) voor hun echte wereld, of met *Draai* alleen wat zij zien. Recente gesprekken en gemiste oproepen staan in de app. |
 | **112** | Tik twee keer op SOS. Je locatie gaat naar alle online spelers of alleen naar admins (instelbaar). Ontvangers horen een alarm en zien een pulserende SOS-stip op de kaart. |
 | **Instellingen** | Achtergrond (5 stuks), beltoon, trillen, pop-ups, berichtvoorbeeld, 24-uursklok, privacy (Niemand / Vrienden / Iedereen) en het vriendenbeheer, allemaal op één plek. Daaronder staan de tarieven van de server. |
 | **Opslag** | Lijst van je opslaghubs, plus die van spelers die jou als vriend hebben toegevoegd. Tik op een hub om hem **van overal** te openen, met hetzelfde scherm als bij de hub zelf. Esc brengt je terug naar de telefoon. Kan uit, of geld kosten per keer openen. |
 | **Parkour** | Alle parcours met jouw beste tijd en het record. Tik op een parcours voor de ranglijst en om een speler uit te dagen; een uitdaging accepteer of weiger je ook hier. |
+| **Woning** | Je Slimme schakelaars per kamer: overal vandaan aan of uit, een hele kamer tegelijk, naam en kamer kiezen, en de schakelaars van vrienden die ze met je delen. |
 | **CCTV** | Alleen zichtbaar met de rechten `smartphone.cctv.view` (kijken) of `smartphone.cctv.manage` (ook draaien en hernoemen), of als op. Lijst van alle beveiligingscamera's; tik om live mee te kijken. |
 | **Rekenmachine**, **Klok** | Een rekenmachine en een klok die echte tijd én wereldtijd toont. Daarnaast een stopwatch met rondetijden en een timer die afgaat als de telefoon dicht is. |
 
@@ -61,6 +65,141 @@ wanneer de telefoon dicht is. Ze hebben een eigen geluid of trilling. De rest va
 - de telefoon schuift omhoog bij het openen;
 - er is een statusbalk met echte tijd en een dynamic island;
 - je gaat terug naar het startscherm met de home-indicator.
+
+## Wereldkaart (2.10.0, fase A: biomes)
+
+- De Kaart-app heeft bovenin **Hier | Wereld**. *Hier* is de bekende minimap; *Wereld* is een uitgezoomde kaart in
+  biomekleuren, zoals Chunkbase. Slepen = verschuiven, scrollen = zoomen (drie niveaus: 4, 16 en 64 blokken per
+  pixel, vloeiend daartussen), ◎ = terug naar jezelf. Onder de kaart staan de coördinaten en de biome onder je muis,
+  en er is een schaalbalk. Spelers, vrienden en waypoints staan erop zoals op de minimap.
+- **Wie ziet wat:** spelers zien een cirkel van `worldMapRadius` blokken (standaard 1024) rond waar ze nu staan,
+  in de dimensie waar ze zijn. Wat ze ooit binnen die cirkel hadden blijft zichtbaar (verkend gebied, per speler en
+  per dimensie). De rest is gearceerd. Admins (`smartphone.worldmap.admin` via LuckPerms, anders op-niveau 2) zien
+  de hele wereld. De server knipt de randen zelf af; buiten je bereik komt er geen data binnen.
+- **Hoe het werkt:** de server rekent de biomes uit met Minecraft's eigen generator (dus ook met worldgen-mods),
+  zonder chunks te laden, op een eigen achtergrondthread. Een tegel (64×64 pixels) kost ongeveer 60–110 ms en wordt
+  daarna bewaard in `<wereld>/smartphone/worldmap/` (max. `worldMapCacheMaxMB`). De seed gaat nooit naar de client.
+- **Commando's:** `/phone worldmap info` (tegels, gemiddelde tijd, wachtrij, cache), `/phone worldmap clearcache
+  [dimensie]`, `/phone worldmap forget <speler>`. `/phone perf` toont ook een regel wereldkaart.
+
+## Structures op de wereldkaart (2.10.1, fase B)
+
+- Op de Wereld-kaart staan structures als rondjes met een letter in hun eigen kleur: dorpen (V), buitenposten (P),
+  landhuizen (M), tempels (D/J), heksenhutten (H), iglo's (I), oceaanmonumenten (O), ruïnes (R), scheepswrakken (S),
+  verwoeste portalen (◇), strongholds (E), oude steden (A), proefkamers (T), verlaten kampen (K), netherforten (F),
+  bastions (B) en endsteden (C). Uitgezoomd worden het kleine stipjes, zodat de kaart leesbaar blijft.
+- **Mogelijk / bevestigd:** de server voorspelt structures met de regels van Minecraft zelf (seed, afstand, biome).
+  Een voorspelling is *mogelijk* (lichter rondje). Zodra iemand in de buurt is geweest en de chunk geladen is, kijkt
+  de server wat er echt staat: dan wordt hij *bevestigd* (groen stipje) of verdwijnt hij van de kaart.
+  Endsteden staan er standaard pas op als ze bevestigd zijn (`worldMapShowUnconfirmedEndCities`).
+- **Filter (☰ linksboven):** per soort een vinkje en hoeveel er in beeld zijn, met *Alles* en *Niets*. Wat je
+  verbergt onthoudt je eigen pc.
+- **Tik op een rondje** voor naam, X/Z, afstand en status, met **Navigeren** (pijl in de HUD) en **Waypoint**
+  (opslaan in je waypoints).
+- **Zoeken** op het startscherm vindt ook structures: typ bijvoorbeeld "dorp" of "stronghold" en je krijgt de
+  dichtstbijzijnde, met Navigeren.
+- **Wie ziet wat:** spelers zien structures binnen `worldMapStructureRadius` (standaard 768) en in hun verkende
+  gebied. Admins zien alles en hebben in het filter per soort een schakelaar *zichtbaar voor spelers* (bewaard in
+  `worldMapPlayerStructures`; ook via `/phone worldmap types [<soort|*> on|off]`). Mijnschachten, begraven schatten
+  en netherfossielen staan er bewust niet op.
+
+## Prikbord (2.11.0)
+
+- Nieuw blok **Prikbord** (gebruiksvoorwerpen-tab; recept: 7 stokken + papier + plank → 2 stuks). Hang het aan een
+  muur, net als een schilderij. Prikborden naast en boven elkaar op dezelfde muur worden **één groot bord** (tot 8
+  breed en 6 hoog, zolang het een volle rechthoek is). De tekst schaalt mee met het formaat.
+- **Iedereen** ziet wat erop staat. Rechtsklik opent het bord groot op je scherm: klik een vinkje aan of uit, of
+  tik op **Bewerken**. Zelfde schrijfwijze als de Notities-app: eerste regel = titel, `[ ]` = vinkje, `[x]` = klaar.
+  Met vinkjes staat er onderaan een voortgangsbalk (bijv. 3/4). Vijf papierkleuren.
+- Onder het bord staat wie het als laatste bewerkt heeft en wanneer. De eigenaar (wie het plaatste) kan het **op
+  slot** zetten: dan kan alleen hij (en admins, `smartphone.board.admin` of op) het nog aanpassen.
+- Bord groter maken of een blok weghalen: wat erop stond gaat mee naar het nieuwe bord; er gaat geen tekst verloren.
+  Een telefoon is niet nodig.
+
+## Grote wereldkaart en admin-tools (2.10.2, fase C)
+
+- **Groot scherm:** de knop ⤢ rechtsboven op de Wereld-kaart opent de kaart over je hele scherm (Esc of dezelfde knop
+  = terug naar de telefoon). Bovenin: X/Z invullen + **Ga** (of Enter) om erheen te kijken, en **Raster** voor lijnen
+  met coördinaten (X = 0 en Z = 0 feller). Onderin coördinaten en biome onder je muis.
+- **Muis:** linkermuisknop of middelste muisknop ingedrukt = kaart verschuiven, scrollen = zoomen (tot 64 blokken
+  per pixel; helemaal uitgezoomd verdwijnen de structure-icoontjes zodat het vlot blijft).
+- **Biome markeren:** rechtsklik op de kaart (ook op de telefoon) en alles behalve die biome wordt donker, zodat je
+  bijvoorbeeld alle paddenstoeleilanden of kersenbossen ziet. Nog eens rechtsklikken of × op het label = uit.
+- **Alleen admins:**
+  - kiezen tussen **Overworld / Nether / End**, ook als ze er zelf niet zijn (de kaart rekent 1 : 8 om tussen
+    Overworld en Nether; ◎ springt terug naar je eigen dimensie);
+  - **Shift+klik** = teleporteren naar die plek (de server laadt de chunk en zoekt vaste grond, in de Nether onder
+    het dak);
+  - op het kaartje van een structure: **Controleren** (de server genereert die chunk net ver genoeg om te weten of
+    de structure er echt staat; daarna bevestigd of weg) en **Teleport**;
+  - `/phone worldmap pregen <straal> [dimensie]` rekent alle kaarttegels binnen die straal alvast uit (rond waar je
+    staat, of 0,0 vanaf de console), grof eerst en van binnen naar buiten, alleen als spelers niet zelf zitten te
+    wachten. Voortgang in de chat; `/phone worldmap pregen` = status, `pregen stop` = stoppen.
+
+## Slimme schakelaar en zaklamp (2.12.5)
+
+- Nieuw blok **Slimme schakelaar** (recept: ijzer, koper, redstone en een glazen paneel → 2 stuks). Zolang hij aan
+  staat geeft hij aan alle kanten een redstone-signaal, net als een hendel: lampen, deuren, pistons en redstone ernaast
+  reageren. Op zijn scherm staan een grote schakelaar, zijn naam en of hij aan of uit staat (live).
+- De app **Woning** (oranje huisje) toont al je schakelaars per kamer. Tik op het schuifje om hem aan of uit te zetten,
+  waar je ook bent (ook in een andere dimensie: de chunk wordt even geladen). *Alles aan* / *Alles uit* per kamer.
+  Tik op een schakelaar om hem een naam en kamer te geven.
+- **Delen:** staat *Vrienden mogen schakelen* aan (standaard), dan kunnen je vrienden uit de Kaart-app hem ook
+  bedienen, in hun eigen Woning-app onder *Gedeeld door vrienden* en met rechtsklik op het blok. Anderen niet;
+  operators wel.
+- **Zaklamp** in het bedieningspaneel (tik op de batterij): zolang de telefoon in je hand is, schijnt er echt licht
+  waar je naar kijkt (tot 28 blokken ver) en een beetje om je heen. Andere spelers zien het licht ook. Het werkt met
+  onzichtbare lichtblokken in de lucht die meebewegen; na het uitzetten, uitloggen of een crash worden ze opgeruimd.
+
+## Bellen en videobellen (2.12.2, geluid en gewoon bellen in 2.12.3)
+
+- **Geluid via Simple Voice Chat:** staat [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat) op de server
+  en bij beide spelers, dan horen jullie elkaar zodra het gesprek begint, waar je ook bent. Het gesprek zet jullie
+  even in een eigen, verborgen spraakgroep; na het ophangen ga je terug naar je oude groep. Met `callVoiceNearby`
+  (standaard aan) horen spelers naast je je ook nog praten, net als in het echt. Zonder Simple Voice Chat werkt
+  bellen ook, maar dan zonder geluid (de app laat dat zien).
+- **Gewoon bellen** (*Bel*) of **videobellen** (*Video*). Bij gewoon bellen zie je het gezicht van de ander, de tijd en
+  of er geluid is; met de knop *Video* zet je je camera alsnog aan. Tik in Recent op een gesprek om op dezelfde manier
+  terug te bellen.
+- Open **Bellen**, kies *Contacten* en tik op *Bel* of *Video* bij een online speler. De ander hoort een beltoon en ziet
+  "… belt je – druk op P om op te nemen" (ook met de telefoon weg); in de telefoon tikt hij op *Opnemen* of *Weigeren*.
+- Tijdens het gesprek vult de ander het scherm: **zijn gezicht** (zijn skin, het hoofd volgt waar hij kijkt) voor
+  **zijn echte wereld**, live. Jij staat klein rechtsboven. Knoppen: *Camera* (aan/uit), *Draai* (je wereld laten zien
+  zonder je gezicht; ook door op jezelf te tikken) en *Ophangen*.
+- Leg je de telefoon weg, dan loopt het gesprek door: een groene balk links laat de tijd zien, en de telefoon in je
+  hand toont de ander. In de telefoon brengt het groene pilletje linksboven je terug naar het gesprek.
+- Hoe het werkt: een paar keer per seconde (standaard 8) gaat een klein JPEG-beeld (144×192, ongeveer 5 kB) van
+  wat je ziet, plus waar je kijkt, via de server naar de ander. Alleen de wereld, nooit je scherm of chat. Niets
+  wordt bewaard behalve een regel in de gespreksgeschiedenis. Het geluid gaat via Simple Voice Chat (zie boven).
+- Bezet, offline, geen telefoon bij je, geen antwoord (na 30 s): de beller krijgt een melding, de ander een
+  gemiste oproep. Met *Niet storen* aan trilt de telefoon in plaats van te bellen.
+
+## Berichten verwijderen en notities afvinken (2.12.0)
+
+- **Berichten verwijderen:** klik op een bericht (of rechtsklik op een foto, locatie of betaalverzoek) voor opties.
+  *Verwijder voor mij* haalt het alleen uit jouw gesprek. *Voor iedereen* (alleen je eigen berichten, niet bij
+  betaalverzoeken) vervangt het bij iedereen door "Dit bericht is verwijderd".
+- **Notities afvinken in de telefoon:** een notitie opent nu eerst als leesweergave; tik op een vinkje (of de regel)
+  om het af te vinken, tik ergens anders of op *Bewerken* om te schrijven. Nieuwe en lege notities openen meteen
+  om te schrijven. (Vastgepinde notities op je scherm vink je af via *Notities op scherm schikken*.)
+- **CCTV in derde persoon:** meekijken met een camera is nu altijd in eerste persoon (ook als je F5 had aanstaan);
+  daarna krijg je je eigen camerastand terug.
+
+## Notities (2.9.3)
+
+- Nieuwe app **Notities** (startscherm, pagina 2). Je notities staan als sticky notes in een raster; tik er een aan om
+  te schrijven. De eerste regel is de titel, een regel die begint met `[ ]` wordt een vinkje (`[x]` = afgevinkt).
+  Kies een van vijf kleuren.
+- **Op scherm pinnen:** een vastgepinde notitie zie je tijdens het spelen als sticky note op je scherm (licht
+  gekanteld, met een stukje plakband). Nieuwe pins zoeken zelf een vrije plek langs de rechterkant.
+- **Schikken:** in de Notities-app → *Notities op scherm schikken*: sleep om te verplaatsen, sleep de hoek (of
+  scroll) voor de grootte (de tekst schaalt mee), × om los te maken en klik op een vinkje om het af te vinken.
+  Esc of *Klaar* gaat terug naar de telefoon.
+- **Uiterlijk (2.10.0):** onder in de Notities-app kies je *Sticky notes* of *Strak en klein* (donkere, compacte
+  kaartjes die alleen zo hoog zijn als de tekst), en met − / + de grootte van alle notities op je scherm (50–150%).
+- Notities staan alleen op je eigen pc (`config/smartphone-notes.json`); de server ziet ze nooit. Zoeken op het
+  startscherm vindt ook je notities. Ze zijn verborgen met F1, in de camera en bij CCTV.
+- Alleen de client verandert: een 2.9.3-client werkt met een 2.9.1/2.9.2-server.
 
 ## 2.9.2
 
@@ -276,6 +415,20 @@ Elke admincorrectie komt ook in het logboek, als type `ADMIN` met de naam van de
 | `maxListingsPerPlayer` / `maxListingPrice` | 10 / 1 000 000 | Limieten voor de Marktplaats |
 | `maxGroupMembers` / `maxWaypoints` / `maxPhotosPerPlayer` | 20 / 30 / 40 | Limieten per speler |
 | `maxVideosPerPlayer` | 10 | Video's per speler op de server (oudste verdwijnt; 0 = video delen uit) |
+| `worldMapEnabled` | true | Wereld-tab aan voor spelers (admins hebben hem altijd) |
+| `worldMapRadius` | 1024 | Straal in blokken waarbinnen spelers biomes zien |
+| `worldMapRememberExplored` | true | Verkend gebied blijft per speler zichtbaar |
+| `worldMapDimensions` | overworld, the_nether, the_end | Dimensies waar spelers de kaart hebben |
+| `worldMapThreads` | 1 | Achtergrondthreads voor het rekenwerk |
+| `worldMapMaxQueuePerPlayer` | 64 | Maximaal openstaande tegelverzoeken per speler |
+| `worldMapCacheMaxMB` | 512 | Grens voor de tegelcache op schijf (oudste eerst weg) |
+| `worldMapStructureRadius` | 768 | Straal in blokken waarbinnen spelers structures zien |
+| `worldMapPlayerStructures` | `["*"]` | Soorten structures die spelers zien (`*` = alle) |
+| `worldMapShowUnconfirmedEndCities` | false | Endsteden al tonen voordat ze bevestigd zijn |
+| `callsEnabled` | true | Videobellen aan of uit |
+| `callMaxFps` | 8 | Beelden per seconde per kant van een gesprek (1–10) |
+| `callRingSeconds` | 30 | Hoe lang een oproep overgaat voordat hij gemist is |
+| `callVoiceNearby` | true | Met Simple Voice Chat: spelers naast je horen je nog tijdens een gesprek (false = alleen elkaar) |
 | `emergencyTarget` | `all` | `all` of `admins`: wie een 112-melding krijgt |
 | `emergencyCooldownSeconds` | 60 | Wachttijd tussen noodmeldingen |
 | `suspiciousAmount` / `suspiciousTransfersPerHour` | 1 000 / 20 | Drempels voor `/phone suspicious` |
@@ -319,7 +472,7 @@ Vereist JDK 25.
 
 ## Projectindeling
 
-- `server/`: `PhoneDatabase` (SQLite, schema-versie 8 met automatische migratie), plus
+- `server/`: `PhoneDatabase` (SQLite, schema-versie 9 met automatische migratie), plus
   `BankService`, `EconomyService` (vaste opdrachten en rente), `MessageService`, `GpsService`,
   `MarketService`, `PhotoService`, `EmergencyService` en `AdminCommands`.
 - `network/`: `C2S`- en `S2C`-payloads. Foto's gaan via `registerLarge`.
@@ -336,4 +489,4 @@ Vereist JDK 25.
 - `cctv/`: `CctvCameraBlock`/`CctvCameraBlockEntity`, `CctvService` (meekijken, chunk-tickets, lijst/hernoemen),
   `CctvRecorder` (30-secondenbuffer in het geheugen, export als gecomprimeerde blob) en `CctvPerms`.
   Client: `client/cctv/CctvView`, `CctvScreen`, `CctvReplay` (afspelen met nep-entities), `CctvClips`
-  (.cctv-bestanden) en `CctvMp4` (JCodec, zit in de jar). Protocolversie 10.
+  (.cctv-bestanden) en `CctvMp4` (JCodec, zit in de jar). Protocolversie 11.

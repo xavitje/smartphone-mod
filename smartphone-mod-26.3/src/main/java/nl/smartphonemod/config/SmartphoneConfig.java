@@ -87,6 +87,27 @@ public final class SmartphoneConfig {
     /** Maximum videos stored per player (each up to about 1 MB); the oldest is removed when a new one is recorded. */
     public int maxVideosPerPlayer = 10;
 
+    /** World map (Map app, "World" tab): on for players. Admins always have it. */
+    public boolean worldMapEnabled = true;
+    /** Players see biomes within this many blocks of where they stand. */
+    public int worldMapRadius = 1024;
+    /** Players see structures within this many blocks (phase B). */
+    public int worldMapStructureRadius = 768;
+    /** Structure types players see on the world map ("*" = all); admins see everything. Families like "village". */
+    public java.util.List<String> worldMapPlayerStructures = new java.util.ArrayList<>(java.util.List.of("*"));
+    /** End cities as "possible" too (they are often wrong there); otherwise only once confirmed. */
+    public boolean worldMapShowUnconfirmedEndCities = false;
+    /** What a player once had within range stays visible to them. */
+    public boolean worldMapRememberExplored = true;
+    /** Dimensions where players have the world map. */
+    public java.util.List<String> worldMapDimensions = new java.util.ArrayList<>(java.util.List.of("overworld", "the_nether", "the_end"));
+    /** Background threads that compute map tiles. */
+    public int worldMapThreads = 1;
+    /** Open tile requests per player at most. */
+    public int worldMapMaxQueuePerPlayer = 64;
+    /** Limit for the tile cache on disk (oldest tiles go first). */
+    public int worldMapCacheMaxMB = 512;
+
     /** Who receives an emergency (112) alert: "all" online players, or only "admins". */
     public String emergencyTarget = "all";
 
@@ -152,6 +173,23 @@ public final class SmartphoneConfig {
     /** Radius (blocks) around a camera that is remembered for the last 30 seconds (in memory only). */
     public int cctvRecordRadius = 24;
 
+    // ---------------------------------------------------------------- calls
+
+    /** Video calls between players (the Calls app). */
+    public boolean callsEnabled = true;
+
+    /** Frames per second each side of a call may send (1-10). Every frame is a small JPEG of about 5 KB. */
+    public int callMaxFps = 8;
+
+    /** Seconds a call rings before it counts as missed. */
+    public int callRingSeconds = 30;
+
+    /**
+     * With Simple Voice Chat: true = people standing next to you still hear you while you call (and you them),
+     * false = during a call you only hear each other.
+     */
+    public boolean callVoiceNearby = true;
+
     private static double clampPct(double v) {
         return Double.isFinite(v) ? Math.max(0, Math.min(v, 100)) : 0;
     }
@@ -170,6 +208,16 @@ public final class SmartphoneConfig {
 
     public static SmartphoneConfig get() {
         return instance;
+    }
+
+    /** Writes the current settings back (after an admin changed one in-game). */
+    public static void save() {
+        Path file = FabricLoader.getInstance().getConfigDir().resolve("smartphone.json");
+        try (Writer writer = Files.newBufferedWriter(file)) {
+            GSON.toJson(instance, writer);
+        } catch (IOException e) {
+            SmartphoneMod.LOGGER.error("Could not write config/smartphone.json", e);
+        }
     }
 
     public static void load() {
@@ -210,6 +258,13 @@ public final class SmartphoneConfig {
         maxWaypoints = Math.max(1, Math.min(maxWaypoints, 200));
         maxPhotosPerPlayer = Math.max(1, Math.min(maxPhotosPerPlayer, 500));
         maxVideosPerPlayer = Math.max(0, Math.min(maxVideosPerPlayer, 100));
+        worldMapRadius = Math.max(64, Math.min(worldMapRadius, 16384));
+        worldMapStructureRadius = Math.max(0, Math.min(worldMapStructureRadius, 16384));
+        worldMapThreads = Math.max(1, Math.min(worldMapThreads, 8));
+        worldMapMaxQueuePerPlayer = Math.max(8, Math.min(worldMapMaxQueuePerPlayer, 512));
+        worldMapCacheMaxMB = Math.max(16, Math.min(worldMapCacheMaxMB, 65536));
+        if (worldMapPlayerStructures == null) worldMapPlayerStructures = new java.util.ArrayList<>(java.util.List.of("*"));
+        if (worldMapDimensions == null) worldMapDimensions = new java.util.ArrayList<>(java.util.List.of("overworld", "the_nether", "the_end"));
         emergencyCooldownSeconds = Math.max(5, emergencyCooldownSeconds);
         backupIntervalHours = Math.max(0, backupIntervalHours);
         backupsToKeep = Math.max(1, Math.min(backupsToKeep, 365));

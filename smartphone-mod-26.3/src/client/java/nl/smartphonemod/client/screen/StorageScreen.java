@@ -293,22 +293,26 @@ public class StorageScreen extends AbstractContainerScreen<StorageMenu> {
         minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.6f, 0.25f));
     }
 
+    /** Minecraft 26 numbers mouse buttons from 1 (left), 2 (middle), 3 (right). */
+    private static final int LEFT = com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT,
+            RIGHT = com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT;
+
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mx = event.x(), my = event.y();
-        if (search.isMouseOver(mx, my) && event.button() == 1) { // right-click clears the search, like creative
+        if (search.isMouseOver(mx, my) && event.button() == RIGHT) { // right-click clears the search, like creative
             search.setValue("");
             setFocused(search);
             search.setFocused(true);
             return true;
         }
-        if (overBar(mx, my) && event.button() == 0) {
+        if (overBar(mx, my) && event.button() == LEFT) {
             draggingBar = true;
             scrollToMouse(my);
             return true;
         }
         int cell = cellAt(mx, my);
-        if (cell >= -1 && (event.button() == 0 || event.button() == 1)) {
+        if (cell >= -1 && (event.button() == LEFT || event.button() == RIGHT)) {
             if (search.isFocused()) {
                 search.setFocused(false);
                 setFocused(null);
@@ -316,7 +320,7 @@ public class StorageScreen extends AbstractContainerScreen<StorageMenu> {
             swallowRelease = true;
             ItemStack carried = menu.getCarried();
             if (!carried.isEmpty()) {
-                ClientPlayNetworking.send(new C2S.StorageInsert(menu.containerId, event.button() == 1));
+                ClientPlayNetworking.send(new C2S.StorageInsert(menu.containerId, event.button() == RIGHT));
                 click();
                 return true;
             }
@@ -324,7 +328,7 @@ public class StorageScreen extends AbstractContainerScreen<StorageMenu> {
             S2C.StorageEntry e = visible.get(cell);
             int max = e.item().getMaxStackSize();
             boolean shift = event.hasShiftDown();
-            int amount = shift || event.button() == 0 ? max : (int) Math.max(1, (Math.min(e.count(), max) + 1) / 2);
+            int amount = shift || event.button() == LEFT ? max : (int) Math.max(1, (Math.min(e.count(), max) + 1) / 2);
             ClientPlayNetworking.send(new C2S.StorageExtract(menu.containerId, e.item().copyWithCount(1), amount, shift));
             click();
             return true;

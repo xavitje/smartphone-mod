@@ -63,8 +63,19 @@ public class ControlCenterApp extends PhoneApp {
         return c;
     }
 
+    /** Marker for the flashlight tile: drawn as a little torch instead of a character. */
+    private static final String FLASH = "\u0000flash";
+
     /** A symbol centred on (cx, cy), scaled up. */
     private static void drawIcon(GuiGraphicsExtractor g, String icon, float cx, float cy, float scale, int color) {
+        if (FLASH.equals(icon)) { // head, neck, body and the button of a flashlight, pointing up
+            int x = Math.round(cx), y = Math.round(cy);
+            g.fill(x - 4, y - 7, x + 4, y - 4, color);
+            g.fill(x - 3, y - 4, x + 3, y - 2, color);
+            g.fill(x - 2, y - 2, x + 2, y + 8, color);
+            g.fill(x - 1, y + 1, x + 1, y + 3, (color & 0xFFFFFF) == 0xFFFFFF ? 0xFF8E8E93 : 0xFFFFFFFF);
+            return;
+        }
         int iw = UiKit.font().width(icon);
         g.pose().pushMatrix();
         g.pose().translate(cx, cy);
@@ -121,7 +132,12 @@ public class ControlCenterApp extends PhoneApp {
             ClientConfig.save();
             phone.refresh();
         }));
-        r2.addChild(tile(1, 1, false, 0, "◉", null, null, () -> phone.replace(new CameraApp())));
+        r2.addChild(tile(1, 1, ClientPhoneState.flashlight, 0xFFFFFFFF, FLASH, null, null, () -> {
+            ClientPhoneState.flashlight = !ClientPhoneState.flashlight;
+            ClientPlayNetworking.send(new C2S.Flashlight(ClientPhoneState.flashlight));
+            UiKit.click();
+            phone.refresh();
+        }));
         right.addChild(r1);
         right.addChild(r2);
         top.addChild(right);

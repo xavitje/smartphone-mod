@@ -16,6 +16,10 @@ public final class ModSounds {
     public static final SoundEvent ATM_BEEP = register("atm.beep");
     public static final SoundEvent ATM_CASH = register("atm.cash");
     public static final SoundEvent ATM_COIN = register("atm.coin");
+    public static final SoundEvent CALL_RING = register("phone.call.ring");
+    public static final SoundEvent CALL_RINGBACK = register("phone.call.ringback");
+    public static final SoundEvent CALL_CONNECT = register("phone.call.connect");
+    public static final SoundEvent CALL_END = register("phone.call.end");
 
     /** Selectable ringtones (Settings app). "classic" is the original message sound. */
     public static final String[] RINGTONES = {"classic", "marimba", "bells", "digital", "harp", "pop"};

@@ -417,6 +417,114 @@ public final class C2S {
         @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }
 
+    /** Opening the World tab of the Map app (the server answers with S2C.WorldMapInfo). */
+    public record WorldMapOpen() implements CustomPacketPayload {
+        public static final WorldMapOpen INSTANCE = new WorldMapOpen();
+        public static final Type<WorldMapOpen> ID = typeOf("worldmap_open");
+        public static final StreamCodec<RegistryFriendlyByteBuf, WorldMapOpen> CODEC = StreamCodec.unit(INSTANCE);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Map tiles wanted (tile x in the high 32 bits, z in the low), nearest first; an empty list cancels. */
+    public record WorldMapTiles(String dimension, int zoom, java.util.List<Long> tiles) implements CustomPacketPayload {
+        public static final Type<WorldMapTiles> ID = typeOf("worldmap_tiles");
+        public static final StreamCodec<RegistryFriendlyByteBuf, WorldMapTiles> CODEC = StreamCodec.composite(
+                ByteBufCodecs.stringUtf8(128), WorldMapTiles::dimension, ByteBufCodecs.VAR_INT, WorldMapTiles::zoom,
+                ByteBufCodecs.LONG.apply(ByteBufCodecs.list(32)), WorldMapTiles::tiles, WorldMapTiles::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Structures wanted in a block box (what is on screen). */
+    public record WorldMapStructures(String dimension, int x0, int z0, int x1, int z1) implements CustomPacketPayload {
+        public static final Type<WorldMapStructures> ID = typeOf("worldmap_structures_req");
+        public static final StreamCodec<RegistryFriendlyByteBuf, WorldMapStructures> CODEC = StreamCodec.composite(
+                ByteBufCodecs.stringUtf8(128), WorldMapStructures::dimension, ByteBufCodecs.VAR_INT, WorldMapStructures::x0,
+                ByteBufCodecs.VAR_INT, WorldMapStructures::z0, ByteBufCodecs.VAR_INT, WorldMapStructures::x1, ByteBufCodecs.VAR_INT, WorldMapStructures::z1,
+                WorldMapStructures::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Admin: whether players see a structure family on the world map. */
+    public record WorldMapTypeToggle(String family, boolean visible) implements CustomPacketPayload {
+        public static final Type<WorldMapTypeToggle> ID = typeOf("worldmap_type_toggle");
+        public static final StreamCodec<RegistryFriendlyByteBuf, WorldMapTypeToggle> CODEC = StreamCodec.composite(
+                ByteBufCodecs.stringUtf8(128), WorldMapTypeToggle::family, ByteBufCodecs.BOOL, WorldMapTypeToggle::visible, WorldMapTypeToggle::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Save a waypoint at a spot on the world map (only where you may see the map). */
+    public record WorldMapWaypoint(String name, String dimension, int x, int z) implements CustomPacketPayload {
+        public static final Type<WorldMapWaypoint> ID = typeOf("worldmap_waypoint");
+        public static final StreamCodec<RegistryFriendlyByteBuf, WorldMapWaypoint> CODEC = StreamCodec.composite(
+                ByteBufCodecs.stringUtf8(64), WorldMapWaypoint::name, ByteBufCodecs.stringUtf8(128), WorldMapWaypoint::dimension,
+                ByteBufCodecs.VAR_INT, WorldMapWaypoint::x, ByteBufCodecs.VAR_INT, WorldMapWaypoint::z,
+                WorldMapWaypoint::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Delete a chat message for yourself, or (your own message) for everyone. */
+    public record MessageDelete(long id, boolean everyone) implements CustomPacketPayload {
+        public static final Type<MessageDelete> ID = typeOf("message_delete");
+        public static final StreamCodec<RegistryFriendlyByteBuf, MessageDelete> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_LONG, MessageDelete::id, ByteBufCodecs.BOOL, MessageDelete::everyone, MessageDelete::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return ID;
+        }
+    }
+
+    /** Notice board: new text, paper colour and lock (lock only counts for the owner and admins). */
+    public record BoardEdit(net.minecraft.core.BlockPos pos, String text, int color, boolean locked) implements CustomPacketPayload {
+        public static final Type<BoardEdit> ID = typeOf("board_edit");
+        public static final StreamCodec<RegistryFriendlyByteBuf, BoardEdit> CODEC = StreamCodec.composite(
+                net.minecraft.core.BlockPos.STREAM_CODEC, BoardEdit::pos, ByteBufCodecs.stringUtf8(4000), BoardEdit::text,
+                ByteBufCodecs.VAR_INT, BoardEdit::color, ByteBufCodecs.BOOL, BoardEdit::locked, BoardEdit::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return ID;
+        }
+    }
+
+    /** Notice board: tick or untick a checklist line. */
+    public record BoardToggle(net.minecraft.core.BlockPos pos, int line) implements CustomPacketPayload {
+        public static final Type<BoardToggle> ID = typeOf("board_toggle");
+        public static final StreamCodec<RegistryFriendlyByteBuf, BoardToggle> CODEC = StreamCodec.composite(
+                net.minecraft.core.BlockPos.STREAM_CODEC, BoardToggle::pos, ByteBufCodecs.VAR_INT, BoardToggle::line, BoardToggle::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return ID;
+        }
+    }
+
+    /** Admin: teleport to a spot on the world map (shift-click). */
+    public record WorldMapTeleport(String dimension, int x, int z) implements CustomPacketPayload {
+        public static final Type<WorldMapTeleport> ID = typeOf("worldmap_teleport");
+        public static final StreamCodec<RegistryFriendlyByteBuf, WorldMapTeleport> CODEC = StreamCodec.composite(
+                ByteBufCodecs.stringUtf8(128), WorldMapTeleport::dimension, ByteBufCodecs.VAR_INT, WorldMapTeleport::x, ByteBufCodecs.VAR_INT, WorldMapTeleport::z,
+                WorldMapTeleport::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return ID;
+        }
+    }
+
+    /** Admin: generate a structure spot's chunk far enough to know whether the structure is really there. */
+    public record WorldMapCheck(String dimension, int x, int z) implements CustomPacketPayload {
+        public static final Type<WorldMapCheck> ID = typeOf("worldmap_check");
+        public static final StreamCodec<RegistryFriendlyByteBuf, WorldMapCheck> CODEC = StreamCodec.composite(
+                ByteBufCodecs.stringUtf8(128), WorldMapCheck::dimension, ByteBufCodecs.VAR_INT, WorldMapCheck::x, ByteBufCodecs.VAR_INT, WorldMapCheck::z,
+                WorldMapCheck::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return ID;
+        }
+    }
+
     /** A photo was taken with the flash on. */
     public record Flash() implements CustomPacketPayload {
         public static final Flash INSTANCE = new Flash();
@@ -442,6 +550,103 @@ public final class C2S {
         public static final CctvReplayRequest INSTANCE = new CctvReplayRequest();
         public static final Type<CctvReplayRequest> ID = typeOf("cctv_replay_request");
         public static final StreamCodec<RegistryFriendlyByteBuf, CctvReplayRequest> CODEC = StreamCodec.unit(INSTANCE);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    // ------------------------------------------------------------------ calls
+
+    /** Biggest accepted call frame (a small JPEG). */
+    public static final int MAX_CALL_FRAME = 40_000;
+
+    /** {@code video}: a video call (cameras on) or a normal call (only sound and your face). */
+    public record CallStart(UUID target, boolean video) implements CustomPacketPayload {
+        public static final Type<CallStart> ID = typeOf("call_start");
+        public static final StreamCodec<RegistryFriendlyByteBuf, CallStart> CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC, CallStart::target, ByteBufCodecs.BOOL, CallStart::video, CallStart::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    public record CallAnswer(long id, boolean accept) implements CustomPacketPayload {
+        public static final Type<CallAnswer> ID = typeOf("call_answer");
+        public static final StreamCodec<RegistryFriendlyByteBuf, CallAnswer> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_LONG, CallAnswer::id, ByteBufCodecs.BOOL, CallAnswer::accept, CallAnswer::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    public record CallEnd(long id) implements CustomPacketPayload {
+        public static final Type<CallEnd> ID = typeOf("call_end");
+        public static final StreamCodec<RegistryFriendlyByteBuf, CallEnd> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_LONG, CallEnd::id, CallEnd::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /**
+     * One frame of your side of a call: a small JPEG (empty when your camera is off) and how you hold your head.
+     * {@code flags}: see {@link CallFlags}.
+     */
+    public record CallFrame(long id, byte[] jpeg, float yaw, float pitch, int flags) implements CustomPacketPayload {
+        public static final Type<CallFrame> ID = typeOf("call_frame");
+        public static final StreamCodec<RegistryFriendlyByteBuf, CallFrame> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_LONG, CallFrame::id,
+                ByteBufCodecs.byteArray(MAX_CALL_FRAME), CallFrame::jpeg,
+                ByteBufCodecs.FLOAT, CallFrame::yaw,
+                ByteBufCodecs.FLOAT, CallFrame::pitch,
+                ByteBufCodecs.VAR_INT, CallFrame::flags,
+                CallFrame::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    public record CallLogRequest() implements CustomPacketPayload {
+        public static final CallLogRequest INSTANCE = new CallLogRequest();
+        public static final Type<CallLogRequest> ID = typeOf("call_log_request");
+        public static final StreamCodec<RegistryFriendlyByteBuf, CallLogRequest> CODEC = StreamCodec.unit(INSTANCE);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Bits of {@link CallFrame#flags()}. */
+    public static final class CallFlags {
+        public static final int CAMERA = 1, SELFIE = 2, SNEAKING = 4, MOVING = 8, SWINGING = 16;
+        private CallFlags() {}
+    }
+
+    // ------------------------------------------------------------------ smart home + flashlight
+
+    public record SmartList() implements CustomPacketPayload {
+        public static final SmartList INSTANCE = new SmartList();
+        public static final Type<SmartList> ID = typeOf("smart_list");
+        public static final StreamCodec<RegistryFriendlyByteBuf, SmartList> CODEC = StreamCodec.unit(INSTANCE);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    public record SmartSet(String dimension, BlockPos pos, boolean on) implements CustomPacketPayload {
+        public static final Type<SmartSet> ID = typeOf("smart_set");
+        public static final StreamCodec<RegistryFriendlyByteBuf, SmartSet> CODEC = StreamCodec.composite(
+                ByteBufCodecs.stringUtf8(128), SmartSet::dimension, BlockPos.STREAM_CODEC, SmartSet::pos,
+                ByteBufCodecs.BOOL, SmartSet::on, SmartSet::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** All of your own switches in a room on or off ({@code room} "" = the ones without a room). */
+    public record SmartRoom(String room, boolean on) implements CustomPacketPayload {
+        public static final Type<SmartRoom> ID = typeOf("smart_room");
+        public static final StreamCodec<RegistryFriendlyByteBuf, SmartRoom> CODEC = StreamCodec.composite(
+                ByteBufCodecs.stringUtf8(64), SmartRoom::room, ByteBufCodecs.BOOL, SmartRoom::on, SmartRoom::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    public record SmartEdit(String dimension, BlockPos pos, String name, String room, boolean shared) implements CustomPacketPayload {
+        public static final Type<SmartEdit> ID = typeOf("smart_edit");
+        public static final StreamCodec<RegistryFriendlyByteBuf, SmartEdit> CODEC = StreamCodec.composite(
+                ByteBufCodecs.stringUtf8(128), SmartEdit::dimension, BlockPos.STREAM_CODEC, SmartEdit::pos,
+                ByteBufCodecs.stringUtf8(64), SmartEdit::name, ByteBufCodecs.stringUtf8(64), SmartEdit::room,
+                ByteBufCodecs.BOOL, SmartEdit::shared, SmartEdit::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    public record Flashlight(boolean on) implements CustomPacketPayload {
+        public static final Type<Flashlight> ID = typeOf("flashlight");
+        public static final StreamCodec<RegistryFriendlyByteBuf, Flashlight> CODEC = StreamCodec.composite(
+                ByteBufCodecs.BOOL, Flashlight::on, Flashlight::new);
         @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }
 }

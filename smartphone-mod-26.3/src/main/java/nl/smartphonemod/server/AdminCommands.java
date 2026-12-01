@@ -71,6 +71,30 @@ public final class AdminCommands {
         reply(source, Component.literal("  Cameras: " + cams[0] + " (" + cams[1] + " always on, " + cams[2] + " recording now) · Parkour: "
                 + nl.smartphonemod.parkour.ParkourService.runCount() + " run(s) on " + nl.smartphonemod.parkour.ParkourService.courseCount() + " course(s)")
                 .withStyle(net.minecraft.ChatFormatting.GRAY));
+        reply(source, Component.literal("  World map: " + nl.smartphonemod.worldmap.WorldMapService.stats()).withStyle(net.minecraft.ChatFormatting.GRAY));
+        return 1;
+    }
+
+    private static int clearMapCache(CommandSourceStack source, String dim) {
+        int n = nl.smartphonemod.worldmap.WorldMapService.clearCache(dim);
+        reply(source, Component.literal("World map cache: " + n + " tile(s) removed" + (dim == null ? "" : " (" + dim + ")")));
+        return 1;
+    }
+
+    private static int setType(CommandSourceStack source, String type, boolean on) {
+        nl.smartphonemod.worldmap.WorldMapService.setPlayerType(type, on);
+        reply(source, Component.literal("Players now see: " + String.join(", ", nl.smartphonemod.config.SmartphoneConfig.get().worldMapPlayerStructures)));
+        return 1;
+    }
+
+    private static int forgetMap(CommandSourceStack source, String name) {
+        net.minecraft.server.level.ServerPlayer target = source.getServer().getPlayerList().getPlayerByName(name);
+        if (target == null) {
+            fail(source, Component.literal("Player must be online: " + name));
+            return 0;
+        }
+        nl.smartphonemod.worldmap.Explored.forget(target.getUUID(), null);
+        reply(source, Component.literal("Explored map area of " + name + " forgotten."));
         return 1;
     }
 
@@ -93,7 +117,65 @@ public final class AdminCommands {
                 .then(Commands.literal("export").executes(AdminCommands::export))
                 .then(Commands.literal("suspicious").executes(AdminCommands::suspicious))
                 .then(Commands.literal("backup").executes(AdminCommands::backup))
-                .then(Commands.literal("perf").executes(AdminCommands::perf)));
+                .then(Commands.literal("perf").executes(AdminCommands::perf))
+                .then(Commands.literal("worldmap")
+                        .then(Commands.literal("info").executes(ctx -> {
+                            reply(ctx.getSource(), Component.literal("World map: " + nl.smartphonemod.worldmap.WorldMapService.stats()));
+                            return 1;
+                        }))
+                        .then(Commands.literal("clearcache")
+                                .executes(ctx -> clearMapCache(ctx.getSource(), null))
+                                .then(Commands.argument("dimension", net.minecraft.commands.arguments.DimensionArgument.dimension())
+                                        .executes(ctx -> clearMapCache(ctx.getSource(),
+                                                net.minecraft.commands.arguments.DimensionArgument.getDimension(ctx, "dimension").dimension().identifier().toString()))))
+                        .then(Commands.literal("types")
+                                .executes(ctx -> {
+                                    reply(ctx.getSource(), Component.literal("Structure types players see: " + String.join(", ",
+                                            nl.smartphonemod.config.SmartphoneConfig.get().worldMapPlayerStructures)));
+                                    reply(ctx.getSource(), Component.literal("Known: " + String.join(", ", nl.smartphonemod.worldmap.StructureTypes.knownFamilies())));
+                                    return 1;
+                                })
+                                .then(Commands.argument("type", StringArgumentType.string())
+                                        .suggests((c, b) -> {
+                                            b.suggest("*");
+                                            nl.smartphonemod.worldmap.StructureTypes.knownFamilies().forEach(b::suggest);
+                                            return b.buildFuture();
+                                        })
+                                        .then(Commands.literal("on").executes(ctx -> setType(ctx.getSource(), StringArgumentType.getString(ctx, "type"), true)))
+                                        .then(Commands.literal("off").executes(ctx -> setType(ctx.getSource(), StringArgumentType.getString(ctx, "type"), false)))))
+                        .then(Commands.literal("pregen")
+                                .executes(ctx -> {
+                                    reply(ctx.getSource(), Component.literal("World map " + nl.smartphonemod.worldmap.WorldMapService.pregenStatus()));
+                                    return 1;
+                                })
+                                .then(Commands.literal("stop").executes(ctx -> {
+                                    boolean ok = nl.smartphonemod.worldmap.WorldMapService.stopPregen();
+                                    reply(ctx.getSource(), Component.literal(ok ? "Pregen stopped." : "No pregen running."));
+                                    return ok ? 1 : 0;
+                                }))
+                                .then(Commands.argument("radius", com.mojang.brigadier.arguments.IntegerArgumentType.integer(256, 32768))
+                                        .executes(ctx -> pregen(ctx.getSource(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "radius"), null))
+                                        .then(Commands.argument("dimension", net.minecraft.commands.arguments.DimensionArgument.dimension())
+                                                .executes(ctx -> pregen(ctx.getSource(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "radius"),
+                                                        net.minecraft.commands.arguments.DimensionArgument.getDimension(ctx, "dimension"))))))
+                        .then(Commands.literal("forget").then(Commands.argument("player", StringArgumentType.word()).suggests(PLAYERS)
+                                .executes(ctx -> forgetMap(ctx.getSource(), StringArgumentType.getString(ctx, "player")))))));
+    }
+
+    /** Pregen around the player who runs it (or 0,0 from the console), in their dimension unless one is given. */
+    private static int pregen(CommandSourceStack source, int radius, net.minecraft.server.level.ServerLevel dim) {
+        var level = dim != null ? dim : source.getLevel();
+        boolean here = dim == null || dim == source.getLevel();
+        int cx = here ? (int) source.getPosition().x : 0, cz = here ? (int) source.getPosition().z : 0;
+        var who = source.getEntity() instanceof net.minecraft.server.level.ServerPlayer sp ? sp.getUUID() : null;
+        int n = nl.smartphonemod.worldmap.WorldMapService.startPregen(level, cx, cz, radius, who);
+        if (n < 0) {
+            fail(source, Component.literal("A pregen is already running (/phone worldmap pregen stop)."));
+            return 0;
+        }
+        reply(source, Component.literal("Pregen started: " + n + " tiles within " + radius + " blocks of " + cx + ", " + cz + " in "
+                + level.dimension().identifier() + ". Progress: /phone worldmap pregen"));
+        return 1;
     }
 
     private static com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, String> amountArgs(String action) {

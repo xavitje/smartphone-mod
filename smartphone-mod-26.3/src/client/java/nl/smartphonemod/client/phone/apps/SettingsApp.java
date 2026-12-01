@@ -56,6 +56,7 @@ public class SettingsApp extends PhoneApp {
                     ClientConfig.save();
                     phone.refresh();
                 }));
+        rows.add(toggle("smartphone.settings.screen_in_hand", cfg.screenInHand, v -> cfg.screenInHand = v));
         rows.add(UiKit.headerRow(Component.translatable("smartphone.settings.wallpaper")));
         rows.add(wallpaperRow());
 

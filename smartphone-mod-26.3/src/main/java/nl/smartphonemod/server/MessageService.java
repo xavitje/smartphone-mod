@@ -157,8 +157,9 @@ public final class MessageService {
         List<S2C.MessageEntry> messages = new ArrayList<>();
         String myName = PhoneDatabase.nameSync(tx, me);
         try (PreparedStatement ps = tx.prepareStatement("""
-                SELECT sender, body, ts, photo_id, kind, data, is_read FROM messages
+                SELECT sender, body, ts, photo_id, kind, data, is_read, id FROM messages
                 WHERE group_id = 0 AND ((sender = ?1 AND recipient = ?2) OR (sender = ?2 AND recipient = ?1))
+                  AND id NOT IN (SELECT message_id FROM message_hidden WHERE player = ?1)
                 ORDER BY id DESC LIMIT ?3""")) {
             ps.setString(1, me.toString());
             ps.setString(2, other.toString());
@@ -166,7 +167,7 @@ public final class MessageService {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     boolean mine = me.toString().equals(rs.getString(1));
-                    messages.add(new S2C.MessageEntry(mine, mine ? myName : otherName, rs.getString(2), rs.getLong(4), rs.getLong(3),
+                    messages.add(new S2C.MessageEntry(rs.getLong(8), mine, mine ? myName : otherName, rs.getString(2), rs.getLong(4), rs.getLong(3),
                             rs.getInt(5), rs.getString(6), mine && rs.getInt(7) == 1));
                 }
             }
@@ -197,15 +198,17 @@ public final class MessageService {
         try (PreparedStatement ps = tx.prepareStatement("""
                 SELECT m.id, m.sender, m.body, m.ts, m.photo_id, a.name, m.kind, m.data FROM messages m
                 LEFT JOIN accounts a ON a.uuid = m.sender
-                WHERE m.group_id = ? ORDER BY m.id DESC LIMIT ?""")) {
+                WHERE m.group_id = ? AND m.id NOT IN (SELECT message_id FROM message_hidden WHERE player = ?)
+                ORDER BY m.id DESC LIMIT ?""")) {
             ps.setLong(1, group);
-            ps.setInt(2, THREAD_LIMIT);
+            ps.setString(2, me.toString());
+            ps.setInt(3, THREAD_LIMIT);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     maxId = Math.max(maxId, rs.getLong(1));
                     boolean mine = me.toString().equals(rs.getString(2));
                     String sender = rs.getString(6);
-                    messages.add(new S2C.MessageEntry(mine, sender == null ? "?" : sender, rs.getString(3), rs.getLong(5), rs.getLong(4),
+                    messages.add(new S2C.MessageEntry(rs.getLong(1), mine, sender == null ? "?" : sender, rs.getString(3), rs.getLong(5), rs.getLong(4),
                             rs.getInt(7), rs.getString(8), false));
                 }
             }
@@ -333,6 +336,70 @@ public final class MessageService {
                     ServerPlayNetworking.send(target, new S2C.NewMessage(theirs, s.getName().getString(),
                             conv.isGroup() ? stored.title() : "", body, photoId > 0, now));
                 }
+            }
+        });
+    }
+
+    // ---------------------------------------------------------------- deleting
+
+    private record Deleted(Conv mine, List<UUID> others, Conv theirs) {}
+
+    /**
+     * Deletes a message. For yourself: it disappears from your view only (any message in a conversation you're in).
+     * For everyone: only your own messages (not payment requests); it becomes "message deleted" for everybody.
+     */
+    public static void delete(ServerPlayer player, long id, boolean everyone) {
+        UUID me = player.getUUID();
+        PhoneServer.then(PhoneServer.db().transaction(tx -> {
+            String sender, recipient;
+            long group;
+            int kind;
+            try (PreparedStatement ps = tx.prepareStatement("SELECT sender, recipient, group_id, kind FROM messages WHERE id = ?")) {
+                ps.setLong(1, id);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) return null;
+                    sender = rs.getString(1);
+                    recipient = rs.getString(2);
+                    group = rs.getLong(3);
+                    kind = rs.getInt(4);
+                }
+            }
+            boolean mineMsg = me.toString().equals(sender);
+            Conv conv;
+            List<UUID> others = new ArrayList<>();
+            if (group > 0) {
+                if (!isMember(tx, group, me)) return null;
+                conv = Conv.group(group);
+                others.addAll(members(tx, group));
+                others.remove(me);
+            } else {
+                if (!mineMsg && !me.toString().equals(recipient)) return null; // not your conversation
+                UUID other = UUID.fromString(mineMsg ? recipient : sender);
+                conv = Conv.direct(other);
+                others.add(other);
+            }
+            if (everyone) {
+                if (!mineMsg || kind == S2C.MessageEntry.PAY_REQUEST) return null;
+                try (PreparedStatement ps = tx.prepareStatement(
+                        "UPDATE messages SET body = '', photo_id = 0, kind = ?, data = '' WHERE id = ?")) {
+                    ps.setInt(1, S2C.MessageEntry.DELETED);
+                    ps.setLong(2, id);
+                    ps.executeUpdate();
+                }
+                return new Deleted(conv, others, group > 0 ? conv : Conv.direct(me));
+            }
+            try (PreparedStatement ps = tx.prepareStatement("INSERT OR IGNORE INTO message_hidden(player, message_id) VALUES (?, ?)")) {
+                ps.setString(1, me.toString());
+                ps.setLong(2, id);
+                ps.executeUpdate();
+            }
+            return new Deleted(conv, List.of(), null);
+        }), player, (p, d) -> {
+            if (d == null) return;
+            openThread(p, d.mine());
+            for (UUID u : d.others()) { // their open conversation refreshes itself
+                ServerPlayer o = PhoneServer.online(u);
+                if (o != null) ServerPlayNetworking.send(o, new S2C.ThreadRead(d.theirs()));
             }
         });
     }

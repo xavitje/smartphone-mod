@@ -21,6 +21,14 @@ public final class ModBlockEntities {
             BuiltInRegistries.BLOCK_ENTITY_TYPE, SmartphoneMod.id("cctv_camera"),
             new BlockEntityType<>(nl.smartphonemod.cctv.CctvCameraBlockEntity::new, Set.of(ModBlocks.CCTV_CAMERA)));
 
+    public static final BlockEntityType<nl.smartphonemod.board.NoticeBoardBlockEntity> NOTICE_BOARD = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, SmartphoneMod.id("notice_board"),
+            new BlockEntityType<>(nl.smartphonemod.board.NoticeBoardBlockEntity::new, Set.of(ModBlocks.NOTICE_BOARD)));
+
+    public static final BlockEntityType<nl.smartphonemod.smarthome.SmartSwitchBlockEntity> SMART_SWITCH = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE, SmartphoneMod.id("smart_switch"),
+            new BlockEntityType<>(nl.smartphonemod.smarthome.SmartSwitchBlockEntity::new, Set.of(ModBlocks.SMART_SWITCH)));
+
     private ModBlockEntities() {}
 
     public static void register() {}

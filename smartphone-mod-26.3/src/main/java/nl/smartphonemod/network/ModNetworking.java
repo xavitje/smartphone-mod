@@ -62,11 +62,31 @@ public final class ModNetworking {
         c2s.register(C2S.ShareLocation.ID, C2S.ShareLocation.CODEC);
         c2s.register(C2S.CctvReplayRequest.ID, C2S.CctvReplayRequest.CODEC);
         c2s.register(C2S.PhoneUse.ID, C2S.PhoneUse.CODEC);
+        c2s.register(C2S.WorldMapOpen.ID, C2S.WorldMapOpen.CODEC);
+        c2s.register(C2S.WorldMapTiles.ID, C2S.WorldMapTiles.CODEC);
+        c2s.register(C2S.WorldMapStructures.ID, C2S.WorldMapStructures.CODEC);
+        c2s.register(C2S.WorldMapTypeToggle.ID, C2S.WorldMapTypeToggle.CODEC);
+        c2s.register(C2S.WorldMapWaypoint.ID, C2S.WorldMapWaypoint.CODEC);
+        c2s.register(C2S.WorldMapTeleport.ID, C2S.WorldMapTeleport.CODEC);
+        c2s.register(C2S.WorldMapCheck.ID, C2S.WorldMapCheck.CODEC);
+        c2s.register(C2S.BoardEdit.ID, C2S.BoardEdit.CODEC);
+        c2s.register(C2S.MessageDelete.ID, C2S.MessageDelete.CODEC);
+        c2s.register(C2S.BoardToggle.ID, C2S.BoardToggle.CODEC);
         c2s.registerLarge(C2S.VideoUpload.ID, C2S.VideoUpload.CODEC, C2S.MAX_VIDEO_BYTES + 64);
         c2s.register(C2S.VideoRequest.ID, C2S.VideoRequest.CODEC);
         c2s.register(C2S.VideoDelete.ID, C2S.VideoDelete.CODEC);
         c2s.register(C2S.ShareVideo.ID, C2S.ShareVideo.CODEC);
         c2s.register(C2S.Flash.ID, C2S.Flash.CODEC);
+        c2s.register(C2S.CallStart.ID, C2S.CallStart.CODEC);
+        c2s.register(C2S.CallAnswer.ID, C2S.CallAnswer.CODEC);
+        c2s.register(C2S.CallEnd.ID, C2S.CallEnd.CODEC);
+        c2s.registerLarge(C2S.CallFrame.ID, C2S.CallFrame.CODEC, C2S.MAX_CALL_FRAME + 64);
+        c2s.register(C2S.CallLogRequest.ID, C2S.CallLogRequest.CODEC);
+        c2s.register(C2S.SmartList.ID, C2S.SmartList.CODEC);
+        c2s.register(C2S.SmartSet.ID, C2S.SmartSet.CODEC);
+        c2s.register(C2S.SmartRoom.ID, C2S.SmartRoom.CODEC);
+        c2s.register(C2S.SmartEdit.ID, C2S.SmartEdit.CODEC);
+        c2s.register(C2S.Flashlight.ID, C2S.Flashlight.CODEC);
         Protocol.register();
 
         var s2c = PayloadTypeRegistry.clientboundPlay();
@@ -97,8 +117,15 @@ public final class ModNetworking {
         s2c.register(S2C.CctvViewEnd.ID, S2C.CctvViewEnd.CODEC);
         s2c.registerLarge(S2C.CctvRecording.ID, S2C.CctvRecording.CODEC, 8 * 1024 * 1024 + 64);
         s2c.register(S2C.PhoneUse.ID, S2C.PhoneUse.CODEC);
+        s2c.register(S2C.WorldMapInfo.ID, S2C.WorldMapInfo.CODEC);
+        s2c.registerLarge(S2C.WorldMapStructures.ID, S2C.WorldMapStructures.CODEC, 2 * 1024 * 1024);
+        s2c.registerLarge(S2C.WorldMapTile.ID, S2C.WorldMapTile.CODEC, 64 * 1024);
         s2c.registerLarge(S2C.VideoData.ID, S2C.VideoData.CODEC, C2S.MAX_VIDEO_BYTES + 64);
         s2c.register(S2C.Flash.ID, S2C.Flash.CODEC);
+        s2c.register(S2C.CallUpdate.ID, S2C.CallUpdate.CODEC);
+        s2c.registerLarge(S2C.CallFrame.ID, S2C.CallFrame.CODEC, C2S.MAX_CALL_FRAME + 64);
+        s2c.register(S2C.CallLog.ID, S2C.CallLog.CODEC);
+        s2c.register(S2C.SmartSwitches.ID, S2C.SmartSwitches.CODEC);
     }
 
     /** Fabric runs these receivers on the server thread. Each one first checks the phone is in hand. */
@@ -115,6 +142,22 @@ public final class ModNetworking {
             if (p.state() == 0 || PhoneServer.hasPhone(ctx.player())) nl.smartphonemod.server.PhoneUseService.set(ctx.player(), p.state());
         });
         on(C2S.Flash.ID, (p, player) -> nl.smartphonemod.server.PhoneUseService.flash(player));
+        on(C2S.WorldMapOpen.ID, (p, player) -> nl.smartphonemod.worldmap.WorldMapService.sendInfo(player));
+        on(C2S.WorldMapStructures.ID, (p, player) -> nl.smartphonemod.worldmap.WorldMapService.structures(player, p.dimension(), p.x0(), p.z0(), p.x1(), p.z1()));
+        on(C2S.WorldMapTypeToggle.ID, (p, player) -> nl.smartphonemod.worldmap.WorldMapService.toggleType(player, p.family(), p.visible()));
+        on(C2S.WorldMapWaypoint.ID, (p, player) -> nl.smartphonemod.worldmap.WorldMapService.waypoint(player, p.name(), p.dimension(), p.x(), p.z()));
+        on(C2S.MessageDelete.ID, (p, player) -> nl.smartphonemod.server.MessageService.delete(player, p.id(), p.everyone()));
+        on(C2S.WorldMapTeleport.ID, (p, player) -> nl.smartphonemod.worldmap.WorldMapService.teleport(player, p.dimension(), p.x(), p.z()));
+        on(C2S.WorldMapCheck.ID, (p, player) -> nl.smartphonemod.worldmap.WorldMapService.check(player, p.dimension(), p.x(), p.z()));
+        // notice boards work without a phone
+        ServerPlayNetworking.registerGlobalReceiver(C2S.BoardEdit.ID, (p, ctx) ->
+                nl.smartphonemod.board.NoticeBoardService.edit(ctx.player(), p.pos(), p.text(), p.color(), p.locked()));
+        ServerPlayNetworking.registerGlobalReceiver(C2S.BoardToggle.ID, (p, ctx) ->
+                nl.smartphonemod.board.NoticeBoardService.toggle(ctx.player(), p.pos(), p.line()));
+        ServerPlayNetworking.registerGlobalReceiver(C2S.WorldMapTiles.ID, (p, ctx) -> {
+            if (p.tiles().isEmpty()) nl.smartphonemod.worldmap.WorldMapService.cancel(ctx.player().getUUID()); // closing is always allowed
+            else withPhone(ctx.player(), pl -> nl.smartphonemod.worldmap.WorldMapService.request(pl, p.dimension(), p.zoom(), p.tiles()));
+        });
         on(C2S.VideoUpload.ID, (p, player) -> nl.smartphonemod.server.VideoService.upload(player, p.data()));
         on(C2S.VideoRequest.ID, (p, player) -> nl.smartphonemod.server.VideoService.request(player, p.id(), p.thumb()));
         on(C2S.VideoDelete.ID, (p, player) -> nl.smartphonemod.server.VideoService.delete(player, p.id()));
@@ -208,6 +251,29 @@ public final class ModNetworking {
         ServerPlayNetworking.registerGlobalReceiver(C2S.CctvRotate.ID, (p, ctx) -> {
             if (Float.isFinite(p.yaw()) && Float.isFinite(p.pitch())) nl.smartphonemod.cctv.CctvService.rotate(ctx.player(), p.yaw(), p.pitch());
         });
+        // Calls. Hanging up and declining always work (also after the phone left your inventory).
+        on(C2S.CallStart.ID, (p, player) -> {
+            if (nl.smartphonemod.server.Cooldowns.tryUse(player.getUUID(), "call_start", 1500)) nl.smartphonemod.server.CallService.start(player, p.target(), p.video());
+        });
+        ServerPlayNetworking.registerGlobalReceiver(C2S.CallAnswer.ID, (p, ctx) -> {
+            if (p.accept()) withPhone(ctx.player(), pl -> nl.smartphonemod.server.CallService.answer(pl, p.id(), true));
+            else nl.smartphonemod.server.CallService.answer(ctx.player(), p.id(), false);
+        });
+        ServerPlayNetworking.registerGlobalReceiver(C2S.CallEnd.ID, (p, ctx) -> nl.smartphonemod.server.CallService.hangUp(ctx.player(), p.id()));
+        ServerPlayNetworking.registerGlobalReceiver(C2S.CallFrame.ID, (p, ctx) ->
+                nl.smartphonemod.server.CallService.frame(ctx.player(), p.id(), p.jpeg(), p.yaw(), p.pitch(), p.flags()));
+        on(C2S.SmartList.ID, (p, player) -> nl.smartphonemod.smarthome.SmartHomeService.sendList(player));
+        on(C2S.SmartSet.ID, (p, player) -> {
+            if (nl.smartphonemod.server.Cooldowns.tryUse(player.getUUID(), "smart_set", 150))
+                nl.smartphonemod.smarthome.SmartHomeService.toggle(player, p.dimension(), p.pos(), p.on());
+        });
+        on(C2S.SmartRoom.ID, (p, player) -> {
+            if (nl.smartphonemod.server.Cooldowns.tryUse(player.getUUID(), "smart_room", 500))
+                nl.smartphonemod.smarthome.SmartHomeService.room(player, p.room(), p.on());
+        });
+        on(C2S.SmartEdit.ID, (p, player) -> nl.smartphonemod.smarthome.SmartHomeService.edit(player, p.dimension(), p.pos(), p.name(), p.room(), p.shared()));
+        ServerPlayNetworking.registerGlobalReceiver(C2S.Flashlight.ID, (p, ctx) -> nl.smartphonemod.smarthome.Flashlight.set(ctx.player(), p.on()));
+        on(C2S.CallLogRequest.ID, (p, player) -> nl.smartphonemod.server.CallService.sendLog(player));
         // Hotkey
         on(C2S.OpenRequest.ID, (p, player) -> {
             if (nl.smartphonemod.server.Cooldowns.tryUse(player.getUUID(), "open", 250)) PhoneServer.openPhone(player);

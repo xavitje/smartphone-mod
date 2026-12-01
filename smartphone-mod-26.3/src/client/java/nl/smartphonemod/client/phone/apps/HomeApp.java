@@ -24,11 +24,14 @@ public class HomeApp extends PhoneApp {
     private static final List<AppDef> GRID = List.of(
             new AppDef("market", "smartphone.app.market", MarketApp::new),
             new AppDef("photos", "smartphone.app.photos", () -> new PhotosApp(false)),
+            new AppDef("calls", "smartphone.app.calls", CallsApp::new),
             new AppDef("clock", "smartphone.app.clock", ClockApp::new),
+            new AppDef("notes", "smartphone.app.notes", NotesApp::new),
             new AppDef("calculator", "smartphone.app.calculator", CalculatorApp::new),
             new AppDef("storage", "smartphone.app.storage", StorageApp::new),
             new AppDef("parkour", "smartphone.app.parkour", ParkourApp::new),
             new AppDef("cctv", "smartphone.app.cctv", CctvApp::new),
+            new AppDef("smarthome", "smartphone.app.smarthome", SmartHomeApp::new),
             new AppDef("settings", "smartphone.app.settings", SettingsApp::new),
             new AppDef("emergency", "smartphone.app.emergency", EmergencyApp::new));
     private static final List<AppDef> DOCK = List.of(
@@ -74,7 +77,7 @@ public class HomeApp extends PhoneApp {
     private boolean requested;
 
     /** Page 1: widgets and the most used apps. Page 2: the other apps. */
-    private static final List<String> PAGE_ONE = List.of("market", "photos", "storage", "parkour");
+    private static final List<String> PAGE_ONE = List.of("market", "photos", "calls", "parkour");
 
     @Override
     protected void build(LinearLayout col) {

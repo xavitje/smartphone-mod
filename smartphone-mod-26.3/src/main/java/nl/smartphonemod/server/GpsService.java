@@ -195,12 +195,16 @@ public final class GpsService {
     }
 
     public static void saveWaypoint(ServerPlayer player, String rawName) {
+        // the server decides the position
+        saveWaypointAt(player, rawName, player.level().dimension().identifier().toString(), player.getBlockX(), player.getBlockY(), player.getBlockZ());
+    }
+
+    /** A waypoint at a given spot (from the world map; the caller checks the player may see it). */
+    public static void saveWaypointAt(ServerPlayer player, String rawName, String dim, int x, int y, int z) {
         String name = MessageService.sanitize(rawName, 24);
         if (name.isEmpty()) return;
         if (!Cooldowns.tryUse(player.getUUID(), "waypoint", 500)) return;
         UUID me = player.getUUID();
-        String dim = player.level().dimension().identifier().toString();
-        int x = player.getBlockX(), y = player.getBlockY(), z = player.getBlockZ(); // the server decides the position
         int max = PhoneServer.config().maxWaypoints;
         PhoneServer.then(PhoneServer.db().submit(c -> {
             try (PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) FROM waypoints WHERE owner = ?")) {

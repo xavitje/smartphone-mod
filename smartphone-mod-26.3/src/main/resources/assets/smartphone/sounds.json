@@ -80,5 +80,29 @@
       "smartphone:atm_coin"
     ],
     "subtitle": "subtitles.smartphone.atm_coin"
+  },
+  "phone.call.ring": {
+    "sounds": [
+      "smartphone:call_ring"
+    ],
+    "subtitle": "subtitles.smartphone.call_ring"
+  },
+  "phone.call.ringback": {
+    "sounds": [
+      "smartphone:call_ringback"
+    ],
+    "subtitle": "subtitles.smartphone.call_ringback"
+  },
+  "phone.call.connect": {
+    "sounds": [
+      "smartphone:call_connect"
+    ],
+    "subtitle": "subtitles.smartphone.call_connect"
+  },
+  "phone.call.end": {
+    "sounds": [
+      "smartphone:call_end"
+    ],
+    "subtitle": "subtitles.smartphone.call_end"
   }
 }

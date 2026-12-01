@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit;
  * <p>The schema is versioned: {@link #migrate} upgrades older databases in place.
  */
 public final class PhoneDatabase {
-    static final int SCHEMA_VERSION = 8;
+    static final int SCHEMA_VERSION = 13;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
         java.lang.Thread t = new java.lang.Thread(r, "Smartphone-DB");
@@ -344,6 +344,58 @@ public final class PhoneDatabase {
                             ts     INTEGER NOT NULL
                         )""");
                 s.execute("CREATE INDEX IF NOT EXISTS idx_videos_owner ON videos(owner, id)");
+                // --- version 9: world map (explored area per player; structures for phase B)
+                s.execute("""
+                        CREATE TABLE IF NOT EXISTS worldmap_explored (
+                            player         TEXT NOT NULL,
+                            dimension      TEXT NOT NULL,
+                            region_x       INTEGER NOT NULL,
+                            region_z       INTEGER NOT NULL,
+                            biome_bits     BLOB NOT NULL,
+                            structure_bits BLOB NOT NULL,
+                            PRIMARY KEY (player, dimension, region_x, region_z)
+                        )""");
+                s.execute("""
+                        CREATE TABLE IF NOT EXISTS worldmap_structures (
+                            dimension  TEXT NOT NULL,
+                            type       TEXT NOT NULL,
+                            chunk_x    INTEGER NOT NULL,
+                            chunk_z    INTEGER NOT NULL,
+                            status     INTEGER NOT NULL,
+                            checked_at INTEGER NOT NULL,
+                            PRIMARY KEY (dimension, type, chunk_x, chunk_z)
+                        )""");
+                s.execute("CREATE INDEX IF NOT EXISTS idx_wms_pos ON worldmap_structures(dimension, chunk_x, chunk_z)");
+                // --- version 10: messages someone deleted for themselves
+                s.execute("""
+                        CREATE TABLE IF NOT EXISTS message_hidden (
+                            player     TEXT NOT NULL,
+                            message_id INTEGER NOT NULL,
+                            PRIMARY KEY (player, message_id)
+                        )""");
+                // --- version 11: calls
+                s.execute("""
+                        CREATE TABLE IF NOT EXISTS calls (
+                            id       INTEGER PRIMARY KEY AUTOINCREMENT,
+                            caller   TEXT NOT NULL,
+                            callee   TEXT NOT NULL,
+                            started  INTEGER NOT NULL,
+                            seconds  INTEGER NOT NULL DEFAULT 0,
+                            status   INTEGER NOT NULL
+                        )""");
+                s.execute("CREATE INDEX IF NOT EXISTS idx_calls_caller ON calls(caller, id)");
+                s.execute("CREATE INDEX IF NOT EXISTS idx_calls_callee ON calls(callee, id)");
+                // --- version 13: smart home switches
+                s.execute("""
+                        CREATE TABLE IF NOT EXISTS smart_switches (
+                            dim TEXT NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL, z INTEGER NOT NULL,
+                            owner TEXT NOT NULL, name TEXT NOT NULL, room TEXT NOT NULL,
+                            shared INTEGER NOT NULL DEFAULT 1, powered INTEGER NOT NULL DEFAULT 0,
+                            PRIMARY KEY (dim, x, y, z)
+                        )""");
+                s.execute("CREATE INDEX IF NOT EXISTS idx_smart_owner ON smart_switches(owner)");
+                // --- version 12: normal (sound only) calls next to video calls
+                if (version < 12) addColumn(tx, "calls", "video", "INTEGER NOT NULL DEFAULT 1");
                 if (version < 7) {
                     addColumn(tx, "messages", "kind", "INTEGER NOT NULL DEFAULT 0");
                     addColumn(tx, "messages", "data", "TEXT NOT NULL DEFAULT ''");

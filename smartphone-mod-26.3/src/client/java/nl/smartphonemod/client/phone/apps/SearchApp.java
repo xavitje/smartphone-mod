@@ -49,6 +49,13 @@ public class SearchApp extends PhoneApp {
             ClientPlayNetworking.send(C2S.MapRequest.INSTANCE);
             ClientPlayNetworking.send(C2S.ParkourRequest.INSTANCE);
             ClientPlayNetworking.send(C2S.ContactsRequest.INSTANCE);
+            // structures around you, so "village" or "stronghold" finds the nearest one
+            if (mc.player != null && ClientPlayNetworking.canSend(C2S.WorldMapStructures.ID)) {
+                int r = nl.smartphonemod.client.worldmap.WorldTiles.info != null ? nl.smartphonemod.client.worldmap.WorldTiles.info.structureRadius() : 768;
+                int px = mc.player.getBlockX(), pz = mc.player.getBlockZ();
+                nl.smartphonemod.client.worldmap.WorldStructures.ask(mc.level.dimension().identifier().toString(), px - r, pz - r, px + r, pz + r,
+                        mc.player.getX(), mc.player.getZ());
+            }
         }
         header(col, Component.translatable("smartphone.search.title"), null);
         col.addChild(field("q", w, Component.translatable("smartphone.search.hint"), 32, this::openFirst));
@@ -108,6 +115,44 @@ public class SearchApp extends PhoneApp {
                 }
             }
             section(rows, "smartphone.search.parkour", courses);
+            // Structures: the nearest of each matching kind
+            List<UiKit.Row> structs = new ArrayList<>();
+            if (mc.player != null) {
+                String dimNow = mc.level.dimension().identifier().toString();
+                java.util.Map<String, S2C.StructureEntry> nearest = new java.util.LinkedHashMap<>();
+                for (var e : nl.smartphonemod.client.worldmap.WorldStructures.all(dimNow)) {
+                    String fam = nl.smartphonemod.worldmap.StructureTypes.family(e.type());
+                    String name = nl.smartphonemod.client.worldmap.WorldStructures.name(fam);
+                    if (!matches(name, q) && !matches(fam, q)) continue;
+                    var cur = nearest.get(fam);
+                    if (cur == null || dist(e) < dist(cur)) nearest.put(fam, e);
+                }
+                for (var e : nearest.values()) {
+                    Runnable go = () -> {
+                        ClientPhoneState.adhocTarget = new S2C.WaypointEntry(-1, nl.smartphonemod.client.worldmap.WorldStructures.variantName(e.type()),
+                                mc.level.dimension().identifier().toString(), e.x(), 64, e.z());
+                        ClientPhoneState.navigationTarget = -1;
+                        phone.replace(new MapApp());
+                    };
+                    results.add(go);
+                    structs.add(new UiKit.ListRow((g, x, y, size) -> nl.smartphonemod.client.worldmap.WorldMapWidget.icon(g, e.type(), x + size / 2, y + size / 2, e.status() == 1, false),
+                            Component.literal(nl.smartphonemod.client.worldmap.WorldStructures.name(nl.smartphonemod.worldmap.StructureTypes.family(e.type()))),
+                            Component.literal((int) dist(e) + " m · X " + e.x() + " Z " + e.z()), Component.translatable("smartphone.search.navigate"), UiKit.BLUE, go));
+                }
+            }
+            section(rows, "smartphone.search.structures", structs);
+            // Notes
+            List<UiKit.Row> notes = new ArrayList<>();
+            for (var n : nl.smartphonemod.client.notes.Notes.all()) {
+                if (n.text.isBlank() || !matches(n.text, q)) continue;
+                Runnable open = () -> phone.replace(new NoteEditApp(n.id, false));
+                results.add(open);
+                int color = n.argb();
+                notes.add(new UiKit.ListRow((g, x, y, size) -> UiKit.roundRect(g, x, y, size, size, 3, color),
+                        Component.literal(n.title()), Component.literal(n.rest()), Component.literal("›"), UiKit.TEXT_3, open));
+                if (notes.size() >= 5) break;
+            }
+            section(rows, "smartphone.search.notes", notes);
             if (rows.isEmpty()) rows.add(UiKit.textRow(Component.translatable("smartphone.search.none", text("q")), 0xD8FFFFFF));
         } else {
             rows.add(UiKit.textRow(Component.translatable("smartphone.search.empty"), 0xD8FFFFFF));
@@ -116,6 +161,10 @@ public class SearchApp extends PhoneApp {
     }
 
     private final List<Runnable> results = new ArrayList<>();
+
+    private double dist(S2C.StructureEntry e) {
+        return mc.player == null ? 0 : Math.hypot(e.x() - mc.player.getX(), e.z() - mc.player.getZ());
+    }
 
     private void section(List<UiKit.Row> rows, String key, List<UiKit.Row> items) {
         if (items.isEmpty()) return;
@@ -135,6 +184,6 @@ public class SearchApp extends PhoneApp {
 
     @Override
     protected void onUpdate(nl.smartphonemod.client.phone.PhoneScreen.Update update) {
-        if (update == nl.smartphonemod.client.phone.PhoneScreen.Update.MAP || update == nl.smartphonemod.client.phone.PhoneScreen.Update.CONTACTS || update == nl.smartphonemod.client.phone.PhoneScreen.Update.PARKOUR) phone.refresh();
+        if (update == nl.smartphonemod.client.phone.PhoneScreen.Update.MAP || update == nl.smartphonemod.client.phone.PhoneScreen.Update.WORLDMAP_STRUCTURES || update == nl.smartphonemod.client.phone.PhoneScreen.Update.CONTACTS || update == nl.smartphonemod.client.phone.PhoneScreen.Update.PARKOUR) phone.refresh();
     }
 }

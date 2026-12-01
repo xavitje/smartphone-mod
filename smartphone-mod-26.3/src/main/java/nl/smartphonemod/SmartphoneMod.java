@@ -44,7 +44,11 @@ public final class SmartphoneMod implements ModInitializer {
         nl.smartphonemod.storage.StorageService.register();
         nl.smartphonemod.parkour.ParkourService.register();
         nl.smartphonemod.cctv.CctvService.register();
+        nl.smartphonemod.server.CallService.register();
+        nl.smartphonemod.smarthome.SmartHomeService.register();
+        nl.smartphonemod.smarthome.Flashlight.register();
         nl.smartphonemod.server.PhoneUseService.init();
+        nl.smartphonemod.worldmap.WorldMapService.register();
 
         // One database per world, kept inside the world folder: <world>/smartphone/smartphone.db
         ServerLifecycleEvents.SERVER_STARTING.register(server -> {

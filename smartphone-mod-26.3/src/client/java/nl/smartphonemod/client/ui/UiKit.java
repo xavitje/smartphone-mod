@@ -571,6 +571,11 @@ public final class UiKit {
         /** {@code mx/my} are relative to the row's top-left. */
         default void click(int mx, int my, int width) {}
 
+        /** Right mouse button on the row (for options). Return true when handled. */
+        default boolean rightClick(int mx, int my, int width) {
+            return false;
+        }
+
         default Component tooltip() {
             return null;
         }
@@ -645,12 +650,23 @@ public final class UiKit {
         }
 
         @Override
+        protected boolean isValidClickButton(net.minecraft.client.input.MouseButtonInfo info) {
+            return info.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT
+                    || info.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT;
+        }
+
+        @Override
         public void onClick(MouseButtonEvent event, boolean doubleClick) {
             int w = rowWidth();
             double y = getY() - scroll;
+            boolean right = event.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT;
             for (Row r : rows) {
                 int h = r.height(w);
                 if (event.y() >= y && event.y() < y + h && event.x() < getX() + w) {
+                    if (right) {
+                        if (r.rightClick((int) (event.x() - getX()), (int) (event.y() - y), w)) click();
+                        return;
+                    }
                     if (r.clickable()) {
                         click();
                         r.click((int) (event.x() - getX()), (int) (event.y() - y), w);

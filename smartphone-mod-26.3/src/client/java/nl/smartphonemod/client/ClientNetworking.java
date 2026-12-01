@@ -21,8 +21,14 @@ public final class ClientNetworking {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
             ClientPhoneState.reset();
             nl.smartphonemod.client.cctv.CctvView.reset();
+            nl.smartphonemod.client.call.CallClient.reset();
+            ClientPhoneState.smartSwitches = null;
+            ClientPhoneState.flashlight = false;
+            nl.smartphonemod.client.call.CallClient.log = java.util.List.of();
             PhotoCache.clear();
             VideoCache.clear();
+            nl.smartphonemod.client.worldmap.WorldTiles.clear();
+            nl.smartphonemod.client.worldmap.WorldStructures.clear();
         }));
 
         ClientPlayNetworking.registerGlobalReceiver(S2C.ServerInfo.ID, (p, ctx) -> ClientPhoneState.serverInfo = p);
@@ -30,6 +36,24 @@ public final class ClientNetworking {
             if (p.state() == 0) ClientPhoneState.phoneUse.remove(p.entityId());
             else ClientPhoneState.phoneUse.put(p.entityId(), p.state());
         });
+        ClientPlayNetworking.registerGlobalReceiver(S2C.WorldMapInfo.ID, (p, ctx) -> {
+            var before = nl.smartphonemod.client.worldmap.WorldTiles.info;
+            if (before != null && (before.admin() != p.admin() || !before.playerStructures().equals(p.playerStructures()))) {
+                // rights or the admin's type list changed: fetch what we may see again
+                if (before.admin() != p.admin()) nl.smartphonemod.client.worldmap.WorldTiles.clear();
+                nl.smartphonemod.client.worldmap.WorldStructures.clear();
+            }
+            nl.smartphonemod.client.worldmap.WorldTiles.info = p;
+            update(PhoneScreen.Update.WORLDMAP);
+        });
+        ClientPlayNetworking.registerGlobalReceiver(S2C.WorldMapStructures.ID, (p, ctx) -> {
+            nl.smartphonemod.client.worldmap.WorldStructures.receive(p);
+            update(PhoneScreen.Update.WORLDMAP_STRUCTURES);
+        });
+        ClientPlayNetworking.registerGlobalReceiver(S2C.WorldMapTile.ID, (p, ctx) -> nl.smartphonemod.client.worldmap.WorldTiles.receive(p));
+        ClientPlayNetworking.registerGlobalReceiver(S2C.CallUpdate.ID, (p, ctx) -> nl.smartphonemod.client.call.CallClient.onUpdate(p));
+        ClientPlayNetworking.registerGlobalReceiver(S2C.CallFrame.ID, (p, ctx) -> nl.smartphonemod.client.call.CallClient.onFrame(p));
+        ClientPlayNetworking.registerGlobalReceiver(S2C.CallLog.ID, (p, ctx) -> nl.smartphonemod.client.call.CallClient.onLog(p));
         ClientPlayNetworking.registerGlobalReceiver(S2C.Flash.ID, (p, ctx) -> PhoneWorld.flash(p.entityId()));
         ClientPlayNetworking.registerGlobalReceiver(S2C.Typing.ID, (p, ctx) -> {
             ClientPhoneState.typing.put(p.conv(), java.util.Map.entry(p.name(), System.currentTimeMillis() + 4000));
@@ -203,6 +227,10 @@ public final class ClientNetworking {
             ClientPhoneState.cctvView = p.view();
             ClientPhoneState.cctvManage = p.manage();
             if (changed) update(PhoneScreen.Update.CCTV);
+        });
+        ClientPlayNetworking.registerGlobalReceiver(S2C.SmartSwitches.ID, (p, ctx) -> {
+            ClientPhoneState.smartSwitches = p.switches();
+            update(PhoneScreen.Update.SMART);
         });
         ClientPlayNetworking.registerGlobalReceiver(S2C.CctvCameras.ID, (p, ctx) -> {
             ClientPhoneState.cctvCameras = p.cameras();

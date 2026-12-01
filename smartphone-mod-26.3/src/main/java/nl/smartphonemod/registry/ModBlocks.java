@@ -63,6 +63,36 @@ public final class ModBlocks {
     public static final Item CCTV_ITEM = Registry.register(BuiltInRegistries.ITEM, CCTV_ITEM_KEY,
             new BlockItem(CCTV_CAMERA, new Item.Properties().setId(CCTV_ITEM_KEY).useBlockDescriptionPrefix()));
 
+    public static final ResourceKey<Block> NOTICE_BOARD_KEY = ResourceKey.create(Registries.BLOCK, SmartphoneMod.id("notice_board"));
+    public static final ResourceKey<Item> NOTICE_BOARD_ITEM_KEY = ResourceKey.create(Registries.ITEM, SmartphoneMod.id("notice_board"));
+
+    public static final Block NOTICE_BOARD = Registry.register(BuiltInRegistries.BLOCK, NOTICE_BOARD_KEY,
+            new nl.smartphonemod.board.NoticeBoardBlock(BlockBehaviour.Properties.of()
+                    .setId(NOTICE_BOARD_KEY)
+                    .mapColor(MapColor.WOOD)
+                    .strength(1.0f)
+                    .noOcclusion()
+                    .noCollision()
+                    .ignitedByLava()
+                    .sound(SoundType.WOOD)));
+
+    public static final Item NOTICE_BOARD_ITEM = Registry.register(BuiltInRegistries.ITEM, NOTICE_BOARD_ITEM_KEY,
+            new BlockItem(NOTICE_BOARD, new Item.Properties().setId(NOTICE_BOARD_ITEM_KEY).useBlockDescriptionPrefix()));
+
+    public static final ResourceKey<Block> SMART_SWITCH_KEY = ResourceKey.create(Registries.BLOCK, SmartphoneMod.id("smart_switch"));
+    public static final ResourceKey<Item> SMART_SWITCH_ITEM_KEY = ResourceKey.create(Registries.ITEM, SmartphoneMod.id("smart_switch"));
+
+    public static final Block SMART_SWITCH = Registry.register(BuiltInRegistries.BLOCK, SMART_SWITCH_KEY,
+            new nl.smartphonemod.smarthome.SmartSwitchBlock(BlockBehaviour.Properties.of()
+                    .setId(SMART_SWITCH_KEY)
+                    .mapColor(MapColor.COLOR_ORANGE)
+                    .strength(2.0f, 6.0f)
+                    .lightLevel(state -> state.getValue(nl.smartphonemod.smarthome.SmartSwitchBlock.POWERED) ? 7 : 2)
+                    .sound(SoundType.COPPER)));
+
+    public static final Item SMART_SWITCH_ITEM = Registry.register(BuiltInRegistries.ITEM, SMART_SWITCH_ITEM_KEY,
+            new BlockItem(SMART_SWITCH, new Item.Properties().setId(SMART_SWITCH_ITEM_KEY).useBlockDescriptionPrefix()));
+
     private ModBlocks() {}
 
     public static void register() {
@@ -70,6 +100,8 @@ public final class ModBlocks {
             output.accept(ATM_ITEM);
             output.accept(STORAGE_HUB_ITEM);
             output.accept(CCTV_ITEM);
+            output.accept(NOTICE_BOARD_ITEM);
+            output.accept(SMART_SWITCH_ITEM);
         });
     }
 }

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "C": "minecraft:copper_ingot",
+    "R": "minecraft:redstone",
+    "G": "minecraft:glass_pane"
+  },
+  "pattern": [
+    "ICI",
+    "RGR",
+    "III"
+  ],
+  "result": {
+    "id": "smartphone:smart_switch",
+    "count": 2
+  }
+}

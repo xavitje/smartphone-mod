@@ -6,7 +6,6 @@ import nl.smartphonemod.network.C2S;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
 import org.jcodec.api.SequenceEncoder;
 import org.jcodec.common.io.NIOUtils;
 import org.jcodec.common.model.ColorSpace;
@@ -38,6 +37,8 @@ import java.util.concurrent.Executors;
  */
 public final class VideoRecorder {
     public static final int FPS = 10, MAX_SECONDS = 15, WIDTH = 256, HEIGHT = 128;
+    /** A small copy of the screen, scaled down on the GPU (the viewfinder is cut out of it on the worker). */
+    private static final FrameGrabber GRABBER = new FrameGrabber("Video recording", 540);
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "Smartphone-Video");
         t.setDaemon(true);
@@ -90,53 +91,46 @@ public final class VideoRecorder {
         if (now < nextFrameAt) return;
         nextFrameAt = Math.max(nextFrameAt + 1000 / FPS, now - 50);
         Minecraft mc = Minecraft.getInstance();
-        var target = mc.gameRenderer.mainRenderTarget();
-        int down = 1;
-        while (target.width / (down + 1) >= 512 && target.width % (down + 1) == 0 && target.height % (down + 1) == 0) down++;
-        try {
-            Screenshot.takeScreenshot(target, down, image -> {
-                BufferedImage small;
-                try (image) {
-                    small = shrink(image);
+        float x0 = fx0, y0 = fy0, x1 = fx1, y1 = fy1;
+        GRABBER.grab(mc.gameRenderer.mainRenderTarget(), frame -> WORKER.execute(() -> {
+            try {
+                BufferedImage small = shrink(frame, x0, y0, x1, y1);
+                byte[] jpeg = jpeg(small, 0.62f);
+                synchronized (FRAMES) {
+                    if (FRAMES.size() < MAX_SECONDS * FPS) FRAMES.add(jpeg);
                 }
-                WORKER.execute(() -> {
-                    try {
-                        byte[] jpeg = jpeg(small, 0.62f);
-                        synchronized (FRAMES) {
-                            if (FRAMES.size() < MAX_SECONDS * FPS) FRAMES.add(jpeg);
-                        }
-                    } catch (Exception e) {
-                        SmartphoneMod.LOGGER.warn("Video frame failed", e);
-                    }
-                });
-            });
-        } catch (Exception e) {
-            SmartphoneMod.LOGGER.warn("Video frame failed", e);
-        }
+            } catch (Exception e) {
+                SmartphoneMod.LOGGER.warn("Video frame failed", e);
+            }
+        }));
     }
 
     /** Area-averaged crop + downscale of the viewfinder part of the frame. */
-    private static BufferedImage shrink(NativeImage src) {
-        int ox = (int) (src.getWidth() * fx0), oy = (int) (src.getHeight() * fy0);
-        int sw = Math.max(1, Math.min(src.getWidth() - ox, (int) (src.getWidth() * (fx1 - fx0))));
-        int sh = Math.max(1, Math.min(src.getHeight() - oy, (int) (src.getHeight() * (fy1 - fy0))));
+    private static BufferedImage shrink(FrameGrabber.Frame f, float fx0, float fy0, float fx1, float fy1) {
+        int ox = (int) (f.width() * fx0), oy = (int) (f.height() * fy0);
+        int sw = Math.max(1, Math.min(f.width() - ox, (int) (f.width() * (fx1 - fx0))));
+        int sh = Math.max(1, Math.min(f.height() - oy, (int) (f.height() * (fy1 - fy0))));
         BufferedImage out = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
         float sx = sw / (float) WIDTH, sy = sh / (float) HEIGHT;
+        int[] row = new int[WIDTH];
         for (int y = 0; y < HEIGHT; y++) {
+            int ya = (int) (y * sy), yb = Math.max(ya + 1, (int) ((y + 1) * sy));
             for (int x = 0; x < WIDTH; x++) {
-                int x0 = (int) (x * sx), x1 = Math.max(x0 + 1, (int) ((x + 1) * sx));
-                int y0 = (int) (y * sy), y1 = Math.max(y0 + 1, (int) ((y + 1) * sy));
-                long r = 0, g = 0, b = 0, n = 0;
-                for (int yy = y0; yy < y1; yy++)
-                    for (int xx = x0; xx < x1; xx++) {
-                        int argb = src.getPixel(ox + xx, oy + yy);
-                        r += (argb >> 16) & 255;
-                        g += (argb >> 8) & 255;
-                        b += argb & 255;
+                int xa = (int) (x * sx), xb = Math.max(xa + 1, (int) ((x + 1) * sx));
+                int r = 0, g = 0, b = 0, n = 0;
+                for (int yy = ya; yy < yb; yy++) {
+                    int base = (oy + yy) * f.width() + ox;
+                    for (int xx = xa; xx < xb; xx++) {
+                        int p = f.rgb()[base + xx];
+                        r += p >> 16 & 255;
+                        g += p >> 8 & 255;
+                        b += p & 255;
                         n++;
                     }
-                out.setRGB(x, y, (int) ((r / n) << 16 | (g / n) << 8 | (b / n)));
+                }
+                row[x] = (r / n) << 16 | (g / n) << 8 | (b / n);
             }
+            out.setRGB(0, y, WIDTH, 1, row, 0, WIDTH);
         }
         return out;
     }

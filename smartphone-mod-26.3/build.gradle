@@ -9,6 +9,7 @@ base {
 
 repositories {
     mavenCentral()
+    maven { url = 'https://maven.maxhenkel.de/repository/public' } // Simple Voice Chat API (optional, for call sound)
 }
 
 loom {
@@ -27,6 +28,7 @@ dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    compileOnly "de.maxhenkel.voicechat:voicechat-api:${project.voicechat_api_version}"
 
     // Server-side storage, bundled inside the mod jar (jar-in-jar).
     implementation "org.xerial:sqlite-jdbc:${project.sqlite_version}"

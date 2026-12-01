@@ -36,7 +36,7 @@ import java.util.List;
  * server, and every number shown came from it.
  */
 public class PhoneScreen extends Screen {
-    public enum Update { BANK, CONTACTS, THREAD, THREAD_TYPING, NEW_MESSAGE, UNREAD, MAP, MARKET, GALLERY, PHOTO, POSITIONS, ALERT, STORAGE, PARKOUR, CCTV }
+    public enum Update { BANK, CONTACTS, THREAD, THREAD_TYPING, NEW_MESSAGE, UNREAD, MAP, MARKET, GALLERY, PHOTO, POSITIONS, ALERT, STORAGE, PARKOUR, CCTV, WORLDMAP, WORLDMAP_STRUCTURES, CALL, SMART }
 
     public static final int DEFAULT_CASE = 0xFF333337;
     private static final int PAD = 5;
@@ -66,6 +66,11 @@ public class PhoneScreen extends Screen {
     public PhoneScreen() {
         this(new HomeApp());
         restoreLast();
+        if (nl.smartphonemod.client.call.CallClient.inCall() && !(current() instanceof nl.smartphonemod.client.phone.apps.CallApp)) {
+            PhoneApp call = new nl.smartphonemod.client.phone.apps.CallApp();
+            call.phone = this;
+            stack.push(call); // a call in progress comes first
+        }
     }
 
     /** Where the phone was when it was put away (apps from home upward), kept for a few minutes. */
@@ -148,6 +153,32 @@ public class PhoneScreen extends Screen {
 
     public int appX() {
         return appX;
+    }
+
+    public int screenX() {
+        return screenX;
+    }
+
+    public int screenY() {
+        return screenY;
+    }
+
+    public int screenW() {
+        return screenW;
+    }
+
+    public int screenH() {
+        return screenH;
+    }
+
+    public int screenRadius() {
+        return radius;
+    }
+
+    /** Opens the call screen (from a banner, the green pill or an incoming call), unless it is already showing. */
+    public void showCall() {
+        if (current() instanceof nl.smartphonemod.client.phone.apps.CallApp) return;
+        open(new nl.smartphonemod.client.phone.apps.CallApp());
     }
 
     public int appY() {
@@ -387,7 +418,14 @@ public class PhoneScreen extends Screen {
                 : String.format("%d:%02d", (now.getHour() + 11) % 12 + 1, now.getMinute());
         PhoneApp app = current();
         int fg = app == null || app.wallpaper() || app.transparent() || !UiKit.isLight() ? UiKit.WHITE : UiKit.BLACK;
-        g.text(font, time, screenX + 12, y + 1, fg, false);
+        if (callPill()) { // in a call, outside the call screen: a green pill where the time is (tap to go back)
+            String t = nl.smartphonemod.client.call.CallClient.duration();
+            int pw = font.width(t) + 10;
+            UiKit.roundRect(g, screenX + 7, y - 1, pw, 11, 5, UiKit.GREEN);
+            g.text(font, t, screenX + 12, y + 1, UiKit.WHITE, false);
+        } else {
+            g.text(font, time, screenX + 12, y + 1, fg, false);
+        }
         // Dynamic island
         UiKit.roundRect(g, screenX + screenW / 2 - 18, screenY + 3, 36, 10, 5, 0xFF000000);
         // Signal bars, wifi and battery glyphs
@@ -397,6 +435,10 @@ public class PhoneScreen extends Screen {
         g.fill(rx, y + 3, rx + 1, y + 6, 0xFF8E8E93);
         int sx = rx - 32;
         for (int i = 0; i < 4; i++) g.fill(sx + i * 3, y + 7 - (i + 1) * 2 + 1, sx + i * 3 + 2, y + 8, fg);
+    }
+
+    private boolean callPill() {
+        return nl.smartphonemod.client.call.CallClient.inCall() && !(current() instanceof nl.smartphonemod.client.phone.apps.CallApp);
     }
 
     private boolean overHomeIndicator(int mouseX, int mouseY) {
@@ -471,6 +513,11 @@ public class PhoneScreen extends Screen {
             UiKit.click();
             return true;
         }
+        if (callPill() && event.y() >= screenY && event.y() <= screenY + 14 && event.x() >= screenX && event.x() < screenX + screenW / 3.0) {
+            UiKit.click();
+            showCall();
+            return true;
+        }
         if (event.y() >= screenY && event.y() <= screenY + 14 && insidePhone(event.x(), event.y()) && !(current() != null && current().transparent())) {
             // Status bar: the left side opens the notification center, the right side the control center.
             boolean left = event.x() < screenX + screenW / 2.0;
@@ -490,6 +537,18 @@ public class PhoneScreen extends Screen {
     }
 
     @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (nl.smartphonemod.client.worldmap.WorldMapWidget.routeDrag(event, dx, dy)) return true; // middle-button pan on the world map
+        return super.mouseDragged(event, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        nl.smartphonemod.client.worldmap.WorldMapWidget.endDrag();
+        return super.mouseReleased(event);
+    }
+
+    @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double dx, double dy) {
         if (animating()) return true;
         if (super.mouseScrolled(mouseX, mouseY, dx, dy)) return true;
@@ -504,6 +563,7 @@ public class PhoneScreen extends Screen {
                 setFocused(null);
                 return true;
             }
+            // (a Notes text box: Escape goes straight back; the note is saved on the way)
             if (animating()) return true;
             if (current() != null && current().handleBack()) return true;
             if (canGoBack()) {
@@ -512,6 +572,10 @@ public class PhoneScreen extends Screen {
             }
             onClose();
             return true;
+        }
+        // A multi-line text box (Notes) gets every key, so typing "p" or "e" doesn't close the phone.
+        if (getFocused() instanceof net.minecraft.client.gui.components.MultiLineEditBox area && area.isFocused()) {
+            return super.keyPressed(event);
         }
         if (getFocused() instanceof PhoneField field) {
             if (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_TAB && field.isFocused()) {

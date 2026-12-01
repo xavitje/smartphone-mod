@@ -72,6 +72,9 @@ public final class ClientPhoneState {
     /** CCTV permissions (the app is hidden without view). */
     public static boolean cctvView, cctvManage;
     public static List<S2C.CctvCamera> cctvCameras;
+    /** Smart home switches you can see (null until asked); flashlight on (this client asked for it). */
+    public static List<S2C.SmartEntry> smartSwitches;
+    public static boolean flashlight;
 
     /** Recent 112 alerts, shown on the map for a few minutes. */
     public static final List<Alert> alerts = new ArrayList<>();

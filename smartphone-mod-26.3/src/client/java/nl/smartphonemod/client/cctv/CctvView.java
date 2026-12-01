@@ -25,6 +25,8 @@ public final class CctvView {
     private static boolean control;
     private static Marker eye;
     private static boolean oldHideGui;
+    /** Third person (F5) would look at the camera from behind it: always first person while watching. */
+    private static net.minecraft.client.CameraType oldCamera;
     private static float zoom = 1f;
     private static float yaw, pitch;
     private static long started;
@@ -136,7 +138,11 @@ public final class CctvView {
         started = System.currentTimeMillis();
         zoom = 1f;
         if (eye == null || eye.level() != mc.level) eye = new Marker(EntityTypes.MARKER, mc.level);
-        if (!was) oldHideGui = mc.gui.hud.isHidden();
+        if (!was) {
+            oldHideGui = mc.gui.hud.isHidden();
+            oldCamera = mc.options.getCameraType();
+        }
+        mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
         if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle();
         update(true);
         mc.setCameraEntity(eye);
@@ -164,6 +170,7 @@ public final class CctvView {
         try {
             if (mc.player != null) mc.setCameraEntity(mc.player);
             if (mc.gui.hud.isHidden() != oldHideGui) mc.gui.hud.toggle();
+            restoreCamera(mc);
             if (mc.gui.screen() instanceof CctvScreen) mc.gui.setScreen(null);
         } finally {
             ending = false;
@@ -177,7 +184,13 @@ public final class CctvView {
         return ending;
     }
 
+    private static void restoreCamera(Minecraft mc) {
+        if (oldCamera != null) mc.options.setCameraType(oldCamera);
+        oldCamera = null;
+    }
+
     public static void reset() {
+        restoreCamera(Minecraft.getInstance());
         CctvReplay.stop();
         pos = null;
         eye = null;
@@ -193,6 +206,7 @@ public final class CctvView {
             return;
         }
         if (mc.getCameraEntity() != eye) mc.setCameraEntity(eye);
+        if (!mc.options.getCameraType().isFirstPerson()) mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); // F5 while watching
         update(false);
     }
 

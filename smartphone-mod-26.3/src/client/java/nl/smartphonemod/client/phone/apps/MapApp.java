@@ -19,6 +19,10 @@ import java.util.List;
 /** GPS: live minimap with players, waypoints with distance/direction, and navigation. */
 public class MapApp extends PhoneApp {
     private MapWidget map;
+    private nl.smartphonemod.client.worldmap.WorldMapWidget worldMap;
+    /** "Here" (live minimap) or "World" (biome map). Kept while the game runs. */
+    private static boolean world;
+    private boolean worldOpened;
     private boolean subscribed;
     private boolean adding;
 
@@ -37,7 +41,16 @@ public class MapApp extends PhoneApp {
             ClientPlayNetworking.send(new C2S.GpsSubscribe(true));
             ClientPlayNetworking.send(C2S.MapRequest.INSTANCE);
         }
-        int mapH = Math.min(w, (int) (h * 0.48));
+        col.addChild(new UiKit.Segmented(w, List.of(Component.translatable("smartphone.worldmap.here"),
+                Component.translatable("smartphone.worldmap.world")), world ? 1 : 0, i -> {
+            world = i == 1;
+            phone.refresh();
+        }));
+        if (world) {
+            buildWorld(col);
+            return;
+        }
+        int mapH = Math.min(w, (int) (h * 0.42));
         if (map == null) map = new MapWidget(w, mapH);
         else map.resize(w, mapH);
         col.addChild(map);
@@ -108,6 +121,34 @@ public class MapApp extends PhoneApp {
         list.rows(rows);
     }
 
+    private void buildWorld(LinearLayout col) {
+        if (!worldOpened) {
+            worldOpened = true;
+            nl.smartphonemod.client.worldmap.WorldTiles.open();
+        }
+        var info = nl.smartphonemod.client.worldmap.WorldTiles.info;
+        if (info != null && !info.enabled()) {
+            col.addChild(new UiKit.Label(Component.translatable("smartphone.worldmap.disabled"), UiKit.TEXT_2, w), s -> s.paddingTop(8));
+            return;
+        }
+        int mapH = Math.max(80, h - 22 - 20 - 14 - 12);
+        if (worldMap == null) worldMap = new nl.smartphonemod.client.worldmap.WorldMapWidget(w, mapH);
+        else worldMap.resize(w, mapH);
+        worldMap.active = true;
+        worldMap.onExpand = () -> {
+            phone.setMinimized(true); // the phone stays as it is while the big map is open
+            mc.gui.setScreen(new nl.smartphonemod.client.worldmap.WorldMapScreen(phone));
+        };
+        col.addChild(worldMap);
+        col.addChild(new UiKit.LiveLabel(() -> {
+            String t = nl.smartphonemod.client.worldmap.WorldMapWidget.hoverText;
+            if (!t.isEmpty()) return Component.literal(t);
+            if (mc.player == null) return Component.empty();
+            return Component.literal("X " + mc.player.getBlockX() + "  Z " + mc.player.getBlockZ())
+                    .append(Component.translatable(info != null && info.admin() ? "smartphone.worldmap.admin_hint" : "smartphone.worldmap.hint").withColor(UiKit.TEXT_3));
+        }, UiKit.TEXT_2, w).centered().scale(0.85f));
+    }
+
     private Component coords() {
         if (mc.player == null) return Component.empty();
         int others = (int) ClientPhoneState.positions.stream().filter(p -> !p.uuid().equals(mc.player.getUUID())).count();
@@ -146,13 +187,14 @@ public class MapApp extends PhoneApp {
 
     @Override
     protected void tick() {
-        // Distances and arrows in the list follow the player.
-        if (++ticks % 10 == 0 && !adding) phone.refresh();
+        // Distances and arrows in the list follow the player (the world map draws itself every frame).
+        if (++ticks % 10 == 0 && !adding && !world) phone.refresh();
     }
 
     @Override
     protected void onUpdate(PhoneScreen.Update update) {
-        if (update == PhoneScreen.Update.MAP || update == PhoneScreen.Update.ALERT) phone.refresh();
+        if (update == PhoneScreen.Update.WORLDMAP) phone.refresh();
+        if ((update == PhoneScreen.Update.MAP || update == PhoneScreen.Update.ALERT) && !world) phone.refresh();
     }
 
     @Override
@@ -161,5 +203,8 @@ public class MapApp extends PhoneApp {
         subscribed = false;
         if (map != null) map.dispose();
         map = null;
+        if (worldOpened) nl.smartphonemod.client.worldmap.WorldTiles.close(nl.smartphonemod.client.worldmap.WorldMapWidget.dimension());
+        worldOpened = false;
+        worldMap = null;
     }
 }

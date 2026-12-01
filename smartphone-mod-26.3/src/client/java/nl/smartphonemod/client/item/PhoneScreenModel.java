@@ -48,6 +48,7 @@ public class PhoneScreenModel implements ItemModel {
     public void update(ItemStackRenderState output, ItemStack item, ItemModelResolver resolver, ItemDisplayContext context,
                        @Nullable ClientLevel level, @Nullable ItemOwner owner, int seed) {
         if (!context.firstPerson() && context != ItemDisplayContext.THIRD_PERSON_RIGHT_HAND && context != ItemDisplayContext.THIRD_PERSON_LEFT_HAND) return;
+        if (!nl.smartphonemod.client.ClientConfig.get().screenInHand) return; // the plain (dark) phone
         LivingEntity holder = owner == null ? null : owner.asLivingEntity();
         if (holder == null) return;
         PhoneScreenRenderer.Screen screen;
