@@ -450,7 +450,7 @@ public class BlockgramApp extends PhoneApp {
         }
 
         public int height(int width) {
-            return 40 + bio(width).size() * 10 + 20;
+            return 48 + bio(width).size() * 10 + 20; // name at 37, bio from 48, then the button
         }
 
         public void draw(GuiGraphicsExtractor g, int x, int y, int width, boolean hovered, int mx, int my) {
