@@ -1,6 +1,7 @@
 package nl.smartphonemod.network;
 
 import nl.smartphonemod.server.BankService;
+import nl.smartphonemod.server.BlockgramService;
 import nl.smartphonemod.server.EmergencyService;
 import nl.smartphonemod.server.GpsService;
 import nl.smartphonemod.server.MarketService;
@@ -83,6 +84,12 @@ public final class ModNetworking {
         c2s.registerLarge(C2S.CallFrame.ID, C2S.CallFrame.CODEC, C2S.MAX_CALL_FRAME + 64);
         c2s.register(C2S.CallLogRequest.ID, C2S.CallLogRequest.CODEC);
         c2s.register(C2S.SmartList.ID, C2S.SmartList.CODEC);
+        c2s.register(C2S.GramFeed.ID, C2S.GramFeed.CODEC);
+        c2s.register(C2S.GramPost.ID, C2S.GramPost.CODEC);
+        c2s.register(C2S.GramLike.ID, C2S.GramLike.CODEC);
+        c2s.register(C2S.GramComment.ID, C2S.GramComment.CODEC);
+        c2s.register(C2S.GramDelete.ID, C2S.GramDelete.CODEC);
+        c2s.register(C2S.GramFollow.ID, C2S.GramFollow.CODEC);
         c2s.register(C2S.SmartSet.ID, C2S.SmartSet.CODEC);
         c2s.register(C2S.SmartRoom.ID, C2S.SmartRoom.CODEC);
         c2s.register(C2S.SmartEdit.ID, C2S.SmartEdit.CODEC);
@@ -126,6 +133,8 @@ public final class ModNetworking {
         s2c.registerLarge(S2C.CallFrame.ID, S2C.CallFrame.CODEC, C2S.MAX_CALL_FRAME + 64);
         s2c.register(S2C.CallLog.ID, S2C.CallLog.CODEC);
         s2c.register(S2C.SmartSwitches.ID, S2C.SmartSwitches.CODEC);
+        s2c.register(S2C.GramFeed.ID, S2C.GramFeed.CODEC);
+        s2c.register(S2C.GramComments.ID, S2C.GramComments.CODEC);
     }
 
     /** Fabric runs these receivers on the server thread. Each one first checks the phone is in hand. */
@@ -263,6 +272,12 @@ public final class ModNetworking {
         ServerPlayNetworking.registerGlobalReceiver(C2S.CallFrame.ID, (p, ctx) ->
                 nl.smartphonemod.server.CallService.frame(ctx.player(), p.id(), p.jpeg(), p.yaw(), p.pitch(), p.flags()));
         on(C2S.SmartList.ID, (p, player) -> nl.smartphonemod.smarthome.SmartHomeService.sendList(player));
+        on(C2S.GramFeed.ID, (p, player) -> BlockgramService.feed(player, p.mode(), p.profile(), p.before()));
+        on(C2S.GramPost.ID, (p, player) -> BlockgramService.post(player, p.photo(), p.caption()));
+        on(C2S.GramLike.ID, (p, player) -> BlockgramService.like(player, p.post(), p.like()));
+        on(C2S.GramComment.ID, (p, player) -> BlockgramService.comments(player, p.post(), p.text()));
+        on(C2S.GramDelete.ID, (p, player) -> BlockgramService.delete(player, p.post(), p.comment()));
+        on(C2S.GramFollow.ID, (p, player) -> BlockgramService.follow(player, p.name(), p.follow()));
         on(C2S.SmartSet.ID, (p, player) -> {
             if (nl.smartphonemod.server.Cooldowns.tryUse(player.getUUID(), "smart_set", 150))
                 nl.smartphonemod.smarthome.SmartHomeService.toggle(player, p.dimension(), p.pos(), p.on());

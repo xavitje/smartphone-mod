@@ -36,7 +36,7 @@ import java.util.List;
  * server, and every number shown came from it.
  */
 public class PhoneScreen extends Screen {
-    public enum Update { BANK, CONTACTS, THREAD, THREAD_TYPING, NEW_MESSAGE, UNREAD, MAP, MARKET, GALLERY, PHOTO, POSITIONS, ALERT, STORAGE, PARKOUR, CCTV, WORLDMAP, WORLDMAP_STRUCTURES, CALL, SMART }
+    public enum Update { BANK, CONTACTS, THREAD, THREAD_TYPING, NEW_MESSAGE, UNREAD, MAP, MARKET, GALLERY, PHOTO, POSITIONS, ALERT, STORAGE, PARKOUR, CCTV, WORLDMAP, WORLDMAP_STRUCTURES, CALL, SMART, GRAM }
 
     public static final int DEFAULT_CASE = 0xFF333337;
     private static final int PAD = 5;

@@ -18,7 +18,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * Bump {@link #VERSION} whenever any payload changes.
  */
 public final class Protocol {
-    public static final int VERSION = 18;
+    public static final int VERSION = 19;
 
     public record Check() implements CustomPacketPayload {
         public static final Check INSTANCE = new Check();

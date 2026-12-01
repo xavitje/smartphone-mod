@@ -47,7 +47,7 @@ public final class Notifications {
 
     public static Identifier icon(String app) {
         return SmartphoneMod.id("textures/gui/app/" + switch (app) {
-            case "messages", "bank", "map", "market", "camera", "photos", "settings", "calculator", "clock", "emergency", "storage", "parkour", "cctv", "calls", "smarthome" -> app;
+            case "messages", "bank", "map", "market", "camera", "photos", "settings", "calculator", "clock", "emergency", "storage", "parkour", "cctv", "calls", "smarthome", "blockgram" -> app;
             default -> "settings";
         } + ".png");
     }

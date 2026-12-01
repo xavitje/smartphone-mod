@@ -23,6 +23,7 @@ public final class ClientNetworking {
             nl.smartphonemod.client.cctv.CctvView.reset();
             nl.smartphonemod.client.call.CallClient.reset();
             ClientPhoneState.smartSwitches = null;
+            nl.smartphonemod.client.phone.apps.BlockgramApp.reset();
             ClientPhoneState.flashlight = false;
             nl.smartphonemod.client.call.CallClient.log = java.util.List.of();
             PhotoCache.clear();
@@ -227,6 +228,14 @@ public final class ClientNetworking {
             ClientPhoneState.cctvView = p.view();
             ClientPhoneState.cctvManage = p.manage();
             if (changed) update(PhoneScreen.Update.CCTV);
+        });
+        ClientPlayNetworking.registerGlobalReceiver(S2C.GramFeed.ID, (p, ctx) -> {
+            nl.smartphonemod.client.phone.apps.BlockgramApp.receive(p);
+            update(PhoneScreen.Update.GRAM);
+        });
+        ClientPlayNetworking.registerGlobalReceiver(S2C.GramComments.ID, (p, ctx) -> {
+            nl.smartphonemod.client.phone.apps.BlockgramApp.receive(p);
+            update(PhoneScreen.Update.GRAM);
         });
         ClientPlayNetworking.registerGlobalReceiver(S2C.SmartSwitches.ID, (p, ctx) -> {
             ClientPhoneState.smartSwitches = p.switches();

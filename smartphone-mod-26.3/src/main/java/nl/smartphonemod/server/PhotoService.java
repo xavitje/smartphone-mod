@@ -67,7 +67,7 @@ public final class PhotoService {
             }
             // Keep only the newest photos.
             try (PreparedStatement ps = tx.prepareStatement("""
-                    DELETE FROM photos WHERE owner = ?1 AND id NOT IN
+                    DELETE FROM photos WHERE owner = ?1 AND id NOT IN (SELECT photo_id FROM posts) AND id NOT IN
                         (SELECT id FROM photos WHERE owner = ?1 ORDER BY id DESC LIMIT ?2)""")) {
                 ps.setString(1, me.toString());
                 ps.setInt(2, max);
@@ -89,6 +89,7 @@ public final class PhotoService {
         UUID me = player.getUUID();
         PhoneServer.then(PhoneServer.db().submit(c -> {
             if (deleteId > 0) {
+                if (ownsPhoto(c, me, deleteId)) BlockgramService.deletePostsOfPhoto(c, deleteId); // its post goes with it
                 try (PreparedStatement ps = c.prepareStatement("DELETE FROM photos WHERE id = ? AND owner = ?")) {
                     ps.setLong(1, deleteId);
                     ps.setString(2, me.toString());
@@ -145,6 +146,7 @@ public final class PhotoService {
 
     private static boolean canSee(Connection c, UUID me, long id) throws SQLException {
         if (ownsPhoto(c, me, id)) return true;
+        if (BlockgramService.isPosted(c, id)) return true; // Blockgram posts are for everyone on the server
         try (PreparedStatement ps = c.prepareStatement("""
                 SELECT 1 FROM messages m WHERE m.photo_id = ?1 AND (
                     (m.group_id = 0 AND (m.sender = ?2 OR m.recipient = ?2))

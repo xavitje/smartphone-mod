@@ -649,4 +649,52 @@ public final class C2S {
                 ByteBufCodecs.BOOL, Flashlight::on, Flashlight::new);
         @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }
+
+    // ---------------------------------------------------------------- Blockgram
+
+    /** A page of posts: mode 0 = everyone, 1 = people you follow, 2 = one player's profile ({@code profile} = name). */
+    public record GramFeed(int mode, String profile, long before) implements CustomPacketPayload {
+        public static final Type<GramFeed> ID = typeOf("gram_feed");
+        public static final StreamCodec<RegistryFriendlyByteBuf, GramFeed> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, GramFeed::mode, ByteBufCodecs.stringUtf8(16), GramFeed::profile,
+                ByteBufCodecs.VAR_LONG, GramFeed::before, GramFeed::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    public record GramPost(long photo, String caption) implements CustomPacketPayload {
+        public static final Type<GramPost> ID = typeOf("gram_post");
+        public static final StreamCodec<RegistryFriendlyByteBuf, GramPost> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_LONG, GramPost::photo, ByteBufCodecs.stringUtf8(400), GramPost::caption, GramPost::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    public record GramLike(long post, boolean like) implements CustomPacketPayload {
+        public static final Type<GramLike> ID = typeOf("gram_like");
+        public static final StreamCodec<RegistryFriendlyByteBuf, GramLike> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_LONG, GramLike::post, ByteBufCodecs.BOOL, GramLike::like, GramLike::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** The comments of a post; with {@code text} non-empty, adds a comment first. */
+    public record GramComment(long post, String text) implements CustomPacketPayload {
+        public static final Type<GramComment> ID = typeOf("gram_comment");
+        public static final StreamCodec<RegistryFriendlyByteBuf, GramComment> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_LONG, GramComment::post, ByteBufCodecs.stringUtf8(300), GramComment::text, GramComment::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Deletes a post ({@code comment} = 0) or one comment of it. */
+    public record GramDelete(long post, long comment) implements CustomPacketPayload {
+        public static final Type<GramDelete> ID = typeOf("gram_delete");
+        public static final StreamCodec<RegistryFriendlyByteBuf, GramDelete> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_LONG, GramDelete::post, ByteBufCodecs.VAR_LONG, GramDelete::comment, GramDelete::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    public record GramFollow(String name, boolean follow) implements CustomPacketPayload {
+        public static final Type<GramFollow> ID = typeOf("gram_follow");
+        public static final StreamCodec<RegistryFriendlyByteBuf, GramFollow> CODEC = StreamCodec.composite(
+                ByteBufCodecs.stringUtf8(16), GramFollow::name, ByteBufCodecs.BOOL, GramFollow::follow, GramFollow::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
 }

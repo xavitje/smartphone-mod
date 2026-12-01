@@ -22,6 +22,7 @@ public class HomeApp extends PhoneApp {
     private record AppDef(String id, String nameKey, Supplier<PhoneApp> factory) {}
 
     private static final List<AppDef> GRID = List.of(
+            new AppDef("blockgram", "smartphone.app.blockgram", BlockgramApp::new),
             new AppDef("market", "smartphone.app.market", MarketApp::new),
             new AppDef("photos", "smartphone.app.photos", () -> new PhotosApp(false)),
             new AppDef("calls", "smartphone.app.calls", CallsApp::new),

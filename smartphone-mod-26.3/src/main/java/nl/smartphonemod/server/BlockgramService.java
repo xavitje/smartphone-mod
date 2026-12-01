@@ -1,0 +1,314 @@
+package nl.smartphonemod.server;
+
+import nl.smartphonemod.cctv.CctvPerms;
+import nl.smartphonemod.network.S2C;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Blockgram: players post photos from their gallery with a caption; everyone on the server sees them in a feed,
+ * can like and comment, and follow players. Posts are public to the server; the owner, or an admin
+ * ({@value #ADMIN}), can delete them.
+ */
+public final class BlockgramService {
+    public static final String ADMIN = "smartphone.blockgram.admin";
+    static final int PAGE = 15, MAX_CAPTION = 200, MAX_COMMENT = 150;
+    /** Posts per player; the oldest goes when there are more (so posted photos can't fill the database). */
+    static final int MAX_POSTS = 60;
+
+    private BlockgramService() {}
+
+    private static boolean admin(ServerPlayer p) {
+        return CctvPerms.has(p, ADMIN);
+    }
+
+    private static String clean(String s, int max) {
+        String t = s == null ? "" : s.replaceAll("[\\p{Cntrl}&&[^\n]]", "").strip();
+        t = t.replaceAll("\n{3,}", "\n\n");
+        return t.length() > max ? t.substring(0, max) : t;
+    }
+
+    // ---------------------------------------------------------------- reading
+
+    public static void feed(ServerPlayer player, int mode, String profile, long before) {
+        if (mode < 0 || mode > 2 || !Cooldowns.tryUse(player.getUUID(), "gram_feed", 250)) return;
+        UUID me = player.getUUID();
+        boolean admin = admin(player);
+        PhoneServer.then(PhoneServer.db().submit(c -> {
+            UUID target = null;
+            Optional<S2C.GramProfile> info = Optional.empty();
+            if (mode == 2) {
+                target = PhoneDatabase.uuidByName(c, profile);
+                if (target == null) return null;
+                info = Optional.of(profileOf(c, me, target));
+            }
+            String where = switch (mode) {
+                case 1 -> "(p.owner = ?2 OR p.owner IN (SELECT followee FROM follows WHERE follower = ?2))";
+                case 2 -> "p.owner = ?3";
+                default -> "1";
+            };
+            List<S2C.GramEntry> posts = new ArrayList<>();
+            try (PreparedStatement ps = c.prepareStatement(SELECT + " WHERE (?1 = 0 OR p.id < ?1) AND " + where
+                    + " ORDER BY p.id DESC LIMIT " + (PAGE + 1))) {
+                ps.setLong(1, Math.max(0, before));
+                ps.setString(2, me.toString());
+                ps.setString(3, target == null ? "" : target.toString());
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) posts.add(entry(rs, me, admin));
+                }
+            }
+            boolean more = posts.size() > PAGE;
+            if (more) posts.remove(posts.size() - 1);
+            return new S2C.GramFeed(mode, mode == 2 ? info.get().name() : "", before > 0, more, posts, info);
+        }), player, (p, feed) -> {
+            if (feed != null) ServerPlayNetworking.send(p, feed);
+        });
+    }
+
+    /** Columns: id, owner uuid, owner name, photo, caption, time, likes, liked by ?2, comments. */
+    private static final String SELECT = """
+            SELECT p.id, p.owner, COALESCE(a.name, '?'), p.photo_id, p.caption, p.ts,
+                (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.id),
+                EXISTS (SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.uuid = ?2),
+                (SELECT COUNT(*) FROM post_comments k WHERE k.post_id = p.id)
+            FROM posts p LEFT JOIN accounts a ON a.uuid = p.owner""";
+
+    private static S2C.GramEntry entry(ResultSet rs, UUID me, boolean admin) throws SQLException {
+        String owner = rs.getString(2);
+        return new S2C.GramEntry(rs.getLong(1), rs.getString(3), rs.getLong(4), rs.getString(5), rs.getLong(6),
+                rs.getInt(7), rs.getInt(8) != 0, rs.getInt(9), admin || owner.equals(me.toString()));
+    }
+
+    private static S2C.GramProfile profileOf(Connection c, UUID me, UUID target) throws SQLException {
+        String t = target.toString();
+        return new S2C.GramProfile(PhoneDatabase.nameSync(c, target),
+                count(c, "SELECT COUNT(*) FROM posts WHERE owner = ?", t),
+                count(c, "SELECT COUNT(*) FROM follows WHERE followee = ?", t),
+                count(c, "SELECT COUNT(*) FROM follows WHERE follower = ?", t),
+                count(c, "SELECT COUNT(*) FROM follows WHERE follower = '" + me + "' AND followee = ?", t) > 0,
+                me.equals(target));
+    }
+
+    private static int count(Connection c, String sql, String arg) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, arg);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        }
+    }
+
+    /** Comments of a post; a non-empty {@code text} is added first. */
+    public static void comments(ServerPlayer player, long postId, String text) {
+        String clean = clean(text, MAX_COMMENT);
+        if (!clean.isEmpty() && !Cooldowns.tryUse(player.getUUID(), "gram_comment", 1500)) return;
+        if (clean.isEmpty() && !Cooldowns.tryUse(player.getUUID(), "gram_comments", 250)) return;
+        UUID me = player.getUUID();
+        boolean admin = admin(player);
+        String myName = player.getName().getString();
+        PhoneServer.then(PhoneServer.db().transaction(c -> {
+            S2C.GramEntry post = post(c, postId, me, admin);
+            if (post == null) return new Object[]{new S2C.GramComments(postId, Optional.empty(), List.of()), null};
+            UUID notify = null;
+            if (!clean.isEmpty()) {
+                try (PreparedStatement ps = c.prepareStatement("INSERT INTO post_comments(post_id, uuid, text, ts) VALUES (?,?,?,?)")) {
+                    ps.setLong(1, postId);
+                    ps.setString(2, me.toString());
+                    ps.setString(3, clean);
+                    ps.setLong(4, System.currentTimeMillis());
+                    ps.executeUpdate();
+                }
+                notify = ownerOf(c, postId);
+                post = post(c, postId, me, admin);
+            }
+            boolean ownsPost = post.canDelete(); // the post's owner or an admin may remove any comment under it
+            List<S2C.GramCommentEntry> list = new ArrayList<>();
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT k.id, COALESCE(a.name, '?'), k.text, k.ts, k.uuid FROM post_comments k
+                    LEFT JOIN accounts a ON a.uuid = k.uuid WHERE k.post_id = ? ORDER BY k.id DESC LIMIT 200""")) {
+                ps.setLong(1, postId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) list.add(0, new S2C.GramCommentEntry(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getLong(4),
+                            ownsPost || rs.getString(5).equals(me.toString())));
+                }
+            }
+            return new Object[]{new S2C.GramComments(postId, Optional.of(post), list), notify};
+        }), player, (p, r) -> {
+            ServerPlayNetworking.send(p, (S2C.GramComments) r[0]);
+            if (r[1] instanceof UUID owner && !owner.equals(me)) {
+                PhoneServer.notify(owner, "blockgram", Component.translatable("smartphone.gram.notify.comment", myName),
+                        Component.literal(clean));
+            }
+        });
+    }
+
+    private static S2C.GramEntry post(Connection c, long id, UUID me, boolean admin) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(SELECT + " WHERE p.id = ?1")) {
+            ps.setLong(1, id);
+            ps.setString(2, me.toString());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? entry(rs, me, admin) : null;
+            }
+        }
+    }
+
+    private static UUID ownerOf(Connection c, long postId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT owner FROM posts WHERE id = ?")) {
+            ps.setLong(1, postId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? UUID.fromString(rs.getString(1)) : null;
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- writing
+
+    public static void post(ServerPlayer player, long photo, String caption) {
+        if (!Cooldowns.tryUse(player.getUUID(), "gram_post", 5000)) {
+            player.sendOverlayMessage(Component.translatable("smartphone.gram.slow_down"));
+            return;
+        }
+        UUID me = player.getUUID();
+        String text = clean(caption, MAX_CAPTION);
+        PhoneServer.then(PhoneServer.db().transaction(c -> {
+            if (!PhotoService.ownsPhoto(c, me, photo) || isPosted(c, photo)) return false;
+            try (PreparedStatement ps = c.prepareStatement("INSERT INTO posts(owner, photo_id, caption, ts) VALUES (?,?,?,?)")) {
+                ps.setString(1, me.toString());
+                ps.setLong(2, photo);
+                ps.setString(3, text);
+                ps.setLong(4, System.currentTimeMillis());
+                ps.executeUpdate();
+            }
+            List<Long> old = new ArrayList<>();
+            try (PreparedStatement ps = c.prepareStatement("SELECT id FROM posts WHERE owner = ? ORDER BY id DESC LIMIT -1 OFFSET " + MAX_POSTS)) {
+                ps.setString(1, me.toString());
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) old.add(rs.getLong(1));
+                }
+            }
+            for (long id : old) deletePost(c, id);
+            return true;
+        }), player, (p, ok) -> {
+            p.sendOverlayMessage(Component.translatable(ok ? "smartphone.gram.posted" : "smartphone.gram.already_posted"));
+            if (ok) feed(p, 0, "", 0);
+        });
+    }
+
+    public static void like(ServerPlayer player, long postId, boolean like) {
+        if (!Cooldowns.tryUse(player.getUUID(), "gram_like_" + postId, 400)) return;
+        UUID me = player.getUUID();
+        String myName = player.getName().getString();
+        PhoneServer.then(PhoneServer.db().transaction(c -> {
+            UUID owner = ownerOf(c, postId);
+            if (owner == null) return null;
+            boolean added;
+            try (PreparedStatement ps = c.prepareStatement(like ? "INSERT OR IGNORE INTO post_likes(post_id, uuid) VALUES (?,?)"
+                    : "DELETE FROM post_likes WHERE post_id = ? AND uuid = ?")) {
+                ps.setLong(1, postId);
+                ps.setString(2, me.toString());
+                added = ps.executeUpdate() > 0 && like;
+            }
+            return added ? owner : null;
+        }), player, (p, owner) -> {
+            if (owner != null && !owner.equals(me)) {
+                PhoneServer.notify(owner, "blockgram", Component.translatable("smartphone.app.blockgram"),
+                        Component.translatable("smartphone.gram.notify.like", myName));
+            }
+        });
+    }
+
+    /** Deletes a post (comment = 0) or a comment, if this player may: the post owner, the comment writer or an admin. */
+    public static void delete(ServerPlayer player, long postId, long commentId) {
+        if (!Cooldowns.tryUse(player.getUUID(), "gram_delete", 300)) return;
+        UUID me = player.getUUID();
+        boolean admin = admin(player);
+        PhoneServer.then(PhoneServer.db().transaction(c -> {
+            UUID owner = ownerOf(c, postId);
+            if (owner == null) return false;
+            boolean mine = owner.equals(me) || admin;
+            if (commentId == 0) {
+                if (!mine) return false;
+                deletePost(c, postId);
+                return true;
+            }
+            try (PreparedStatement ps = c.prepareStatement("DELETE FROM post_comments WHERE id = ? AND post_id = ?"
+                    + (mine ? "" : " AND uuid = ?"))) {
+                ps.setLong(1, commentId);
+                ps.setLong(2, postId);
+                if (!mine) ps.setString(3, me.toString());
+                ps.executeUpdate();
+            }
+            return false;
+        }), player, (p, wasPost) -> {
+            if (wasPost) p.sendOverlayMessage(Component.translatable("smartphone.gram.deleted"));
+            else comments(p, postId, "");
+        });
+    }
+
+    public static void follow(ServerPlayer player, String name, boolean follow) {
+        if (!Cooldowns.tryUse(player.getUUID(), "gram_follow", 500)) return;
+        UUID me = player.getUUID();
+        String myName = player.getName().getString();
+        PhoneServer.then(PhoneServer.db().transaction(c -> {
+            UUID target = PhoneDatabase.uuidByName(c, name);
+            if (target == null || target.equals(me)) return null;
+            boolean added;
+            try (PreparedStatement ps = c.prepareStatement(follow ? "INSERT OR IGNORE INTO follows(follower, followee) VALUES (?,?)"
+                    : "DELETE FROM follows WHERE follower = ? AND followee = ?")) {
+                ps.setString(1, me.toString());
+                ps.setString(2, target.toString());
+                added = ps.executeUpdate() > 0 && follow;
+            }
+            return new Object[]{target, added};
+        }), player, (p, r) -> {
+            if (r == null) return;
+            if ((boolean) r[1]) {
+                PhoneServer.notify((UUID) r[0], "blockgram", Component.translatable("smartphone.app.blockgram"),
+                        Component.translatable("smartphone.gram.notify.follow", myName));
+            }
+            feed(p, 2, name, 0);
+        });
+    }
+
+    // ---------------------------------------------------------------- shared with the photo service
+
+    static boolean isPosted(Connection c, long photo) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT 1 FROM posts WHERE photo_id = ?")) {
+            ps.setLong(1, photo);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    static void deletePostsOfPhoto(Connection c, long photo) throws SQLException {
+        List<Long> ids = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement("SELECT id FROM posts WHERE photo_id = ?")) {
+            ps.setLong(1, photo);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) ids.add(rs.getLong(1));
+            }
+        }
+        for (long id : ids) deletePost(c, id);
+    }
+
+    private static void deletePost(Connection c, long id) throws SQLException {
+        for (String sql : new String[]{"DELETE FROM post_likes WHERE post_id = ?", "DELETE FROM post_comments WHERE post_id = ?",
+                "DELETE FROM posts WHERE id = ?"}) {
+            try (PreparedStatement ps = c.prepareStatement(sql)) {
+                ps.setLong(1, id);
+                ps.executeUpdate();
+            }
+        }
+    }
+}

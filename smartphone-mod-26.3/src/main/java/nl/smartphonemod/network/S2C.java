@@ -663,4 +663,53 @@ public final class S2C {
                 SmartEntry.CODEC.apply(ByteBufCodecs.list(512)), SmartSwitches::switches, SmartSwitches::new);
         @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }
+
+    // ---------------------------------------------------------------- Blockgram
+
+    public record GramEntry(long id, String owner, long photo, String caption, long time, int likes, boolean liked,
+                            int comments, boolean canDelete) {
+        public static final StreamCodec<RegistryFriendlyByteBuf, GramEntry> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_LONG, GramEntry::id, STR, GramEntry::owner, ByteBufCodecs.VAR_LONG, GramEntry::photo,
+                STR, GramEntry::caption, ByteBufCodecs.VAR_LONG, GramEntry::time, ByteBufCodecs.VAR_INT, GramEntry::likes,
+                ByteBufCodecs.BOOL, GramEntry::liked, ByteBufCodecs.VAR_INT, GramEntry::comments,
+                ByteBufCodecs.BOOL, GramEntry::canDelete, GramEntry::new);
+
+        public GramEntry withLike(boolean like) {
+            return new GramEntry(id, owner, photo, caption, time, Math.max(0, likes + (like == liked ? 0 : like ? 1 : -1)), like, comments, canDelete);
+        }
+    }
+
+    /** Who a profile belongs to: counts, and whether you follow them. */
+    public record GramProfile(String name, int posts, int followers, int following, boolean followed, boolean me) {
+        public static final StreamCodec<RegistryFriendlyByteBuf, GramProfile> CODEC = StreamCodec.composite(
+                STR, GramProfile::name, ByteBufCodecs.VAR_INT, GramProfile::posts, ByteBufCodecs.VAR_INT, GramProfile::followers,
+                ByteBufCodecs.VAR_INT, GramProfile::following, ByteBufCodecs.BOOL, GramProfile::followed,
+                ByteBufCodecs.BOOL, GramProfile::me, GramProfile::new);
+    }
+
+    /** A page of posts for {@code (mode, profile)}; {@code append} = more of the same list, {@code more} = another page exists. */
+    public record GramFeed(int mode, String profile, boolean append, boolean more, List<GramEntry> posts,
+                           java.util.Optional<GramProfile> info) implements CustomPacketPayload {
+        public static final Type<GramFeed> ID = typeOf("gram_feed");
+        public static final StreamCodec<RegistryFriendlyByteBuf, GramFeed> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, GramFeed::mode, STR, GramFeed::profile, ByteBufCodecs.BOOL, GramFeed::append,
+                ByteBufCodecs.BOOL, GramFeed::more, GramEntry.CODEC.apply(ByteBufCodecs.list(64)), GramFeed::posts,
+                ByteBufCodecs.optional(GramProfile.CODEC), GramFeed::info, GramFeed::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    public record GramCommentEntry(long id, String name, String text, long time, boolean canDelete) {
+        public static final StreamCodec<RegistryFriendlyByteBuf, GramCommentEntry> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_LONG, GramCommentEntry::id, STR, GramCommentEntry::name, STR, GramCommentEntry::text,
+                ByteBufCodecs.VAR_LONG, GramCommentEntry::time, ByteBufCodecs.BOOL, GramCommentEntry::canDelete, GramCommentEntry::new);
+    }
+
+    /** The comments under a post, plus its fresh like/comment counts ({@code post} absent = the post is gone). */
+    public record GramComments(long id, java.util.Optional<GramEntry> post, List<GramCommentEntry> comments) implements CustomPacketPayload {
+        public static final Type<GramComments> ID = typeOf("gram_comments");
+        public static final StreamCodec<RegistryFriendlyByteBuf, GramComments> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_LONG, GramComments::id, ByteBufCodecs.optional(GramEntry.CODEC), GramComments::post,
+                GramCommentEntry.CODEC.apply(ByteBufCodecs.list(200)), GramComments::comments, GramComments::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
 }

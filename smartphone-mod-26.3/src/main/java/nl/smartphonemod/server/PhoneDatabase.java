@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit;
  * <p>The schema is versioned: {@link #migrate} upgrades older databases in place.
  */
 public final class PhoneDatabase {
-    static final int SCHEMA_VERSION = 13;
+    static final int SCHEMA_VERSION = 14;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
         java.lang.Thread t = new java.lang.Thread(r, "Smartphone-DB");
@@ -394,6 +394,22 @@ public final class PhoneDatabase {
                             PRIMARY KEY (dim, x, y, z)
                         )""");
                 s.execute("CREATE INDEX IF NOT EXISTS idx_smart_owner ON smart_switches(owner)");
+                // --- version 14: Blockgram (posts of photos, likes, comments, follows)
+                s.execute("""
+                        CREATE TABLE IF NOT EXISTS posts (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL, photo_id INTEGER NOT NULL UNIQUE,
+                            caption TEXT NOT NULL, ts INTEGER NOT NULL
+                        )""");
+                s.execute("CREATE INDEX IF NOT EXISTS idx_posts_owner ON posts(owner, id)");
+                s.execute("CREATE TABLE IF NOT EXISTS post_likes (post_id INTEGER NOT NULL, uuid TEXT NOT NULL, PRIMARY KEY (post_id, uuid))");
+                s.execute("""
+                        CREATE TABLE IF NOT EXISTS post_comments (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER NOT NULL, uuid TEXT NOT NULL,
+                            text TEXT NOT NULL, ts INTEGER NOT NULL
+                        )""");
+                s.execute("CREATE INDEX IF NOT EXISTS idx_post_comments ON post_comments(post_id, id)");
+                s.execute("CREATE TABLE IF NOT EXISTS follows (follower TEXT NOT NULL, followee TEXT NOT NULL, PRIMARY KEY (follower, followee))");
+                s.execute("CREATE INDEX IF NOT EXISTS idx_follows_followee ON follows(followee)");
                 // --- version 12: normal (sound only) calls next to video calls
                 if (version < 12) addColumn(tx, "calls", "video", "INTEGER NOT NULL DEFAULT 1");
                 if (version < 7) {
