@@ -410,6 +410,7 @@ public final class PhoneDatabase {
                 s.execute("CREATE INDEX IF NOT EXISTS idx_post_comments ON post_comments(post_id, id)");
                 s.execute("CREATE TABLE IF NOT EXISTS follows (follower TEXT NOT NULL, followee TEXT NOT NULL, PRIMARY KEY (follower, followee))");
                 s.execute("CREATE INDEX IF NOT EXISTS idx_follows_followee ON follows(followee)");
+                s.execute("CREATE TABLE IF NOT EXISTS gram_profiles (uuid TEXT PRIMARY KEY, bio TEXT NOT NULL)");
                 // --- version 12: normal (sound only) calls next to video calls
                 if (version < 12) addColumn(tx, "calls", "video", "INTEGER NOT NULL DEFAULT 1");
                 if (version < 7) {

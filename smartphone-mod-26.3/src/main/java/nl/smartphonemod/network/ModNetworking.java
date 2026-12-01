@@ -90,6 +90,8 @@ public final class ModNetworking {
         c2s.register(C2S.GramComment.ID, C2S.GramComment.CODEC);
         c2s.register(C2S.GramDelete.ID, C2S.GramDelete.CODEC);
         c2s.register(C2S.GramFollow.ID, C2S.GramFollow.CODEC);
+        c2s.register(C2S.GramSearch.ID, C2S.GramSearch.CODEC);
+        c2s.register(C2S.GramBio.ID, C2S.GramBio.CODEC);
         c2s.register(C2S.SmartSet.ID, C2S.SmartSet.CODEC);
         c2s.register(C2S.SmartRoom.ID, C2S.SmartRoom.CODEC);
         c2s.register(C2S.SmartEdit.ID, C2S.SmartEdit.CODEC);
@@ -135,6 +137,7 @@ public final class ModNetworking {
         s2c.register(S2C.SmartSwitches.ID, S2C.SmartSwitches.CODEC);
         s2c.register(S2C.GramFeed.ID, S2C.GramFeed.CODEC);
         s2c.register(S2C.GramComments.ID, S2C.GramComments.CODEC);
+        s2c.register(S2C.GramUsers.ID, S2C.GramUsers.CODEC);
     }
 
     /** Fabric runs these receivers on the server thread. Each one first checks the phone is in hand. */
@@ -278,6 +281,8 @@ public final class ModNetworking {
         on(C2S.GramComment.ID, (p, player) -> BlockgramService.comments(player, p.post(), p.text()));
         on(C2S.GramDelete.ID, (p, player) -> BlockgramService.delete(player, p.post(), p.comment()));
         on(C2S.GramFollow.ID, (p, player) -> BlockgramService.follow(player, p.name(), p.follow()));
+        on(C2S.GramSearch.ID, (p, player) -> BlockgramService.search(player, p.query()));
+        on(C2S.GramBio.ID, (p, player) -> BlockgramService.bio(player, p.bio()));
         on(C2S.SmartSet.ID, (p, player) -> {
             if (nl.smartphonemod.server.Cooldowns.tryUse(player.getUUID(), "smart_set", 150))
                 nl.smartphonemod.smarthome.SmartHomeService.toggle(player, p.dimension(), p.pos(), p.on());

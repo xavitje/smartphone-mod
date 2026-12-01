@@ -652,11 +652,14 @@ public final class C2S {
 
     // ---------------------------------------------------------------- Blockgram
 
-    /** A page of posts: mode 0 = everyone, 1 = people you follow, 2 = one player's profile ({@code profile} = name). */
+    /**
+     * A page of posts: mode 0 = home (everyone, newest first), 1 = people you follow, 2 = one player's profile
+     * ({@code profile} = name), 3 = search ({@code profile} = words; empty = explore).
+     */
     public record GramFeed(int mode, String profile, long before) implements CustomPacketPayload {
         public static final Type<GramFeed> ID = typeOf("gram_feed");
         public static final StreamCodec<RegistryFriendlyByteBuf, GramFeed> CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, GramFeed::mode, ByteBufCodecs.stringUtf8(16), GramFeed::profile,
+                ByteBufCodecs.VAR_INT, GramFeed::mode, ByteBufCodecs.stringUtf8(64), GramFeed::profile,
                 ByteBufCodecs.VAR_LONG, GramFeed::before, GramFeed::new);
         @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }
@@ -695,6 +698,22 @@ public final class C2S {
         public static final Type<GramFollow> ID = typeOf("gram_follow");
         public static final StreamCodec<RegistryFriendlyByteBuf, GramFollow> CODEC = StreamCodec.composite(
                 ByteBufCodecs.stringUtf8(16), GramFollow::name, ByteBufCodecs.BOOL, GramFollow::follow, GramFollow::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Players whose name contains {@code query}; empty = suggestions (people you don't follow yet). */
+    public record GramSearch(String query) implements CustomPacketPayload {
+        public static final Type<GramSearch> ID = typeOf("gram_search");
+        public static final StreamCodec<RegistryFriendlyByteBuf, GramSearch> CODEC = StreamCodec.composite(
+                ByteBufCodecs.stringUtf8(64), GramSearch::query, GramSearch::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Your profile text. */
+    public record GramBio(String bio) implements CustomPacketPayload {
+        public static final Type<GramBio> ID = typeOf("gram_bio");
+        public static final StreamCodec<RegistryFriendlyByteBuf, GramBio> CODEC = StreamCodec.composite(
+                ByteBufCodecs.stringUtf8(400), GramBio::bio, GramBio::new);
         @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }
 }

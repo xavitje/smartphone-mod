@@ -22,7 +22,7 @@ import java.util.UUID;
  */
 public final class BlockgramService {
     public static final String ADMIN = "smartphone.blockgram.admin";
-    static final int PAGE = 15, MAX_CAPTION = 200, MAX_COMMENT = 150;
+    static final int PAGE = 15, MAX_CAPTION = 200, MAX_COMMENT = 150, MAX_BIO = 120;
     /** Posts per player; the oldest goes when there are more (so posted photos can't fill the database). */
     static final int MAX_POSTS = 60;
 
@@ -41,7 +41,7 @@ public final class BlockgramService {
     // ---------------------------------------------------------------- reading
 
     public static void feed(ServerPlayer player, int mode, String profile, long before) {
-        if (mode < 0 || mode > 2 || !Cooldowns.tryUse(player.getUUID(), "gram_feed", 250)) return;
+        if (mode < 0 || mode > 3 || !Cooldowns.tryUse(player.getUUID(), "gram_feed", 250)) return;
         UUID me = player.getUUID();
         boolean admin = admin(player);
         PhoneServer.then(PhoneServer.db().submit(c -> {
@@ -52,9 +52,11 @@ public final class BlockgramService {
                 if (target == null) return null;
                 info = Optional.of(profileOf(c, me, target));
             }
+            String words = mode == 3 ? like(profile) : null;
             String where = switch (mode) {
                 case 1 -> "(p.owner = ?2 OR p.owner IN (SELECT followee FROM follows WHERE follower = ?2))";
                 case 2 -> "p.owner = ?3";
+                case 3 -> words == null ? "1" : "(p.caption LIKE ?3 ESCAPE '\\' OR a.name_lower LIKE ?3 ESCAPE '\\')";
                 default -> "1";
             };
             List<S2C.GramEntry> posts = new ArrayList<>();
@@ -62,41 +64,96 @@ public final class BlockgramService {
                     + " ORDER BY p.id DESC LIMIT " + (PAGE + 1))) {
                 ps.setLong(1, Math.max(0, before));
                 ps.setString(2, me.toString());
-                if (target != null) ps.setString(3, target.toString()); // ?3 only exists in the profile query
+                if (target != null) ps.setString(3, target.toString()); // ?3 only exists in the profile and search queries
+                if (words != null) ps.setString(3, words);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) posts.add(entry(rs, me, admin));
                 }
             }
             boolean more = posts.size() > PAGE;
             if (more) posts.remove(posts.size() - 1);
-            return new S2C.GramFeed(mode, mode == 2 ? info.get().name() : "", before > 0, more, posts, info);
+            String key = mode == 2 ? info.get().name() : mode == 3 ? profile : "";
+            return new S2C.GramFeed(mode, key, before > 0, more, posts, info);
         }), player, (p, feed) -> {
             if (feed != null) ServerPlayNetworking.send(p, feed);
         });
     }
 
-    /** Columns: id, owner uuid, owner name, photo, caption, time, likes, liked by ?2, comments. */
+    /** Columns: id, owner uuid, owner name, photo, caption, time, likes, liked by ?2, comments, ?2 follows the owner. */
     private static final String SELECT = """
             SELECT p.id, p.owner, COALESCE(a.name, '?'), p.photo_id, p.caption, p.ts,
                 (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.id),
                 EXISTS (SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.uuid = ?2),
-                (SELECT COUNT(*) FROM post_comments k WHERE k.post_id = p.id)
+                (SELECT COUNT(*) FROM post_comments k WHERE k.post_id = p.id),
+                p.owner = ?2 OR EXISTS (SELECT 1 FROM follows f WHERE f.follower = ?2 AND f.followee = p.owner)
             FROM posts p LEFT JOIN accounts a ON a.uuid = p.owner""";
 
     private static S2C.GramEntry entry(ResultSet rs, UUID me, boolean admin) throws SQLException {
         String owner = rs.getString(2);
         return new S2C.GramEntry(rs.getLong(1), rs.getString(3), rs.getLong(4), rs.getString(5), rs.getLong(6),
-                rs.getInt(7), rs.getInt(8) != 0, rs.getInt(9), admin || owner.equals(me.toString()));
+                rs.getInt(7), rs.getInt(8) != 0, rs.getInt(9), admin || owner.equals(me.toString()), rs.getInt(10) != 0);
     }
 
     private static S2C.GramProfile profileOf(Connection c, UUID me, UUID target) throws SQLException {
         String t = target.toString();
-        return new S2C.GramProfile(PhoneDatabase.nameSync(c, target),
+        String bio = "";
+        try (PreparedStatement ps = c.prepareStatement("SELECT bio FROM gram_profiles WHERE uuid = ?")) {
+            ps.setString(1, t);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) bio = rs.getString(1);
+            }
+        }
+        return new S2C.GramProfile(PhoneDatabase.nameSync(c, target), bio,
                 count(c, "SELECT COUNT(*) FROM posts WHERE owner = ?", t),
                 count(c, "SELECT COUNT(*) FROM follows WHERE followee = ?", t),
                 count(c, "SELECT COUNT(*) FROM follows WHERE follower = ?", t),
                 count(c, "SELECT COUNT(*) FROM follows WHERE follower = '" + me + "' AND followee = ?", t) > 0,
                 me.equals(target));
+    }
+
+    /** {@code %words%} for LIKE (lower case, wildcards escaped), or null for an empty search. */
+    private static String like(String q) {
+        String t = q == null ? "" : q.strip().toLowerCase(java.util.Locale.ROOT);
+        return t.isEmpty() ? null : "%" + t.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+    }
+
+    /** Players whose name contains {@code query}, most followed first; empty = people to follow (not yet followed, with posts). */
+    public static void search(ServerPlayer player, String query) {
+        if (!Cooldowns.tryUse(player.getUUID(), "gram_search", 250)) return;
+        UUID me = player.getUUID();
+        String words = like(query);
+        PhoneServer.then(PhoneServer.db().submit(c -> {
+            List<S2C.GramUser> users = new ArrayList<>();
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT a.name,
+                        (SELECT COUNT(*) FROM follows f WHERE f.followee = a.uuid) AS fans,
+                        (SELECT COUNT(*) FROM posts p WHERE p.owner = a.uuid) AS n,
+                        EXISTS (SELECT 1 FROM follows f WHERE f.follower = ?1 AND f.followee = a.uuid) AS mine
+                    FROM accounts a WHERE a.uuid != ?1 AND """ + (words == null ? "NOT mine AND n > 0" : "a.name_lower LIKE ?2 ESCAPE '\\'")
+                    + " ORDER BY fans DESC, n DESC, a.name_lower LIMIT " + (words == null ? 12 : 30))) {
+                ps.setString(1, me.toString());
+                if (words != null) ps.setString(2, words);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) users.add(new S2C.GramUser(rs.getString(1), rs.getInt(2), rs.getInt(3), rs.getInt(4) != 0));
+                }
+            }
+            return new S2C.GramUsers(query == null ? "" : query, users);
+        }), player, ServerPlayNetworking::send);
+    }
+
+    public static void bio(ServerPlayer player, String text) {
+        if (!Cooldowns.tryUse(player.getUUID(), "gram_bio", 1000)) return;
+        UUID me = player.getUUID();
+        String bio = clean(text, MAX_BIO);
+        String name = player.getName().getString();
+        PhoneServer.then(PhoneServer.db().transaction(c -> {
+            try (PreparedStatement ps = c.prepareStatement("INSERT INTO gram_profiles(uuid, bio) VALUES (?, ?) ON CONFLICT(uuid) DO UPDATE SET bio = excluded.bio")) {
+                ps.setString(1, me.toString());
+                ps.setString(2, bio);
+                ps.executeUpdate();
+            }
+            return true;
+        }), player, (p, ok) -> feed(p, 2, name, 0));
     }
 
     private static int count(Connection c, String sql, String arg) throws SQLException {

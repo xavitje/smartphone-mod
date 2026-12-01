@@ -666,25 +666,48 @@ public final class S2C {
 
     // ---------------------------------------------------------------- Blockgram
 
+    /** {@code followed}: you follow the owner, or it is your own post. */
     public record GramEntry(long id, String owner, long photo, String caption, long time, int likes, boolean liked,
-                            int comments, boolean canDelete) {
+                            int comments, boolean canDelete, boolean followed) {
         public static final StreamCodec<RegistryFriendlyByteBuf, GramEntry> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_LONG, GramEntry::id, STR, GramEntry::owner, ByteBufCodecs.VAR_LONG, GramEntry::photo,
                 STR, GramEntry::caption, ByteBufCodecs.VAR_LONG, GramEntry::time, ByteBufCodecs.VAR_INT, GramEntry::likes,
                 ByteBufCodecs.BOOL, GramEntry::liked, ByteBufCodecs.VAR_INT, GramEntry::comments,
-                ByteBufCodecs.BOOL, GramEntry::canDelete, GramEntry::new);
+                ByteBufCodecs.BOOL, GramEntry::canDelete, ByteBufCodecs.BOOL, GramEntry::followed, GramEntry::new);
 
         public GramEntry withLike(boolean like) {
-            return new GramEntry(id, owner, photo, caption, time, Math.max(0, likes + (like == liked ? 0 : like ? 1 : -1)), like, comments, canDelete);
+            return new GramEntry(id, owner, photo, caption, time, Math.max(0, likes + (like == liked ? 0 : like ? 1 : -1)), like, comments, canDelete, followed);
+        }
+
+        public GramEntry withFollowed(boolean f) {
+            return new GramEntry(id, owner, photo, caption, time, likes, liked, comments, canDelete, f);
         }
     }
 
     /** Who a profile belongs to: counts, and whether you follow them. */
-    public record GramProfile(String name, int posts, int followers, int following, boolean followed, boolean me) {
+    public record GramProfile(String name, String bio, int posts, int followers, int following, boolean followed, boolean me) {
         public static final StreamCodec<RegistryFriendlyByteBuf, GramProfile> CODEC = StreamCodec.composite(
-                STR, GramProfile::name, ByteBufCodecs.VAR_INT, GramProfile::posts, ByteBufCodecs.VAR_INT, GramProfile::followers,
-                ByteBufCodecs.VAR_INT, GramProfile::following, ByteBufCodecs.BOOL, GramProfile::followed,
-                ByteBufCodecs.BOOL, GramProfile::me, GramProfile::new);
+                STR, GramProfile::name, STR, GramProfile::bio, ByteBufCodecs.VAR_INT, GramProfile::posts,
+                ByteBufCodecs.VAR_INT, GramProfile::followers, ByteBufCodecs.VAR_INT, GramProfile::following,
+                ByteBufCodecs.BOOL, GramProfile::followed, ByteBufCodecs.BOOL, GramProfile::me, GramProfile::new);
+
+        public GramProfile withFollowed(boolean f) {
+            return new GramProfile(name, bio, posts, Math.max(0, followers + (f == followed ? 0 : f ? 1 : -1)), following, f, me);
+        }
+    }
+
+    public record GramUser(String name, int followers, int posts, boolean followed) {
+        public static final StreamCodec<RegistryFriendlyByteBuf, GramUser> CODEC = StreamCodec.composite(
+                STR, GramUser::name, ByteBufCodecs.VAR_INT, GramUser::followers, ByteBufCodecs.VAR_INT, GramUser::posts,
+                ByteBufCodecs.BOOL, GramUser::followed, GramUser::new);
+    }
+
+    /** Players found for {@code query} (empty = suggestions). */
+    public record GramUsers(String query, List<GramUser> users) implements CustomPacketPayload {
+        public static final Type<GramUsers> ID = typeOf("gram_users");
+        public static final StreamCodec<RegistryFriendlyByteBuf, GramUsers> CODEC = StreamCodec.composite(
+                STR, GramUsers::query, GramUser.CODEC.apply(ByteBufCodecs.list(50)), GramUsers::users, GramUsers::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }
 
     /** A page of posts for {@code (mode, profile)}; {@code append} = more of the same list, {@code more} = another page exists. */

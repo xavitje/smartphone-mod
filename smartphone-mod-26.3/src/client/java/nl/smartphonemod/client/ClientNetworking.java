@@ -233,6 +233,10 @@ public final class ClientNetworking {
             nl.smartphonemod.client.phone.apps.BlockgramApp.receive(p);
             update(PhoneScreen.Update.GRAM);
         });
+        ClientPlayNetworking.registerGlobalReceiver(S2C.GramUsers.ID, (p, ctx) -> {
+            nl.smartphonemod.client.phone.apps.BlockgramApp.receive(p);
+            update(PhoneScreen.Update.GRAM);
+        });
         ClientPlayNetworking.registerGlobalReceiver(S2C.GramComments.ID, (p, ctx) -> {
             nl.smartphonemod.client.phone.apps.BlockgramApp.receive(p);
             update(PhoneScreen.Update.GRAM);

@@ -12,25 +12,34 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
- * Blockgram: a feed of photos that players post from their gallery, with likes, comments and follows.
- * One class shows the feed (everyone / following) and a player's profile; {@link Comments} and {@link NewPost}
- * are the other two screens.
+ * Blockgram, in the style of Instagram: a tab bar with Home (posts from everyone, people you don't follow yet marked
+ * "suggested", plus people to follow), Search (players and posts, an explore grid when empty), + (post a photo) and
+ * your Profile (bio, counts, a grid of your posts). Tapping a name opens that player's profile; a grid photo opens the
+ * post. Like with the heart or a double tap on the photo; comments in {@link Comments}.
  */
 public class BlockgramApp extends PhoneApp {
-    /** What the server sent last, per list ("mode:profile"). */
+    private static final int PINK = 0xFFE1306C, ORANGE = 0xFFF77737, PURPLE = 0xFF833AB4;
+
+    // ------------------------------------------------------------------ what the server sent
+
+    /** A list of posts per "mode:key" (0 home, 2 profile, 3 search). */
     private record Page(List<S2C.GramEntry> posts, boolean more, Optional<S2C.GramProfile> info) {}
 
     private static final Map<String, Page> PAGES = new HashMap<>();
     private static final Map<Long, S2C.GramComments> COMMENTS = new HashMap<>();
+    private static final Map<String, List<S2C.GramUser>> USERS = new HashMap<>();
 
     public static void receive(S2C.GramFeed f) {
         String key = f.mode() + ":" + f.profile();
@@ -42,23 +51,20 @@ public class BlockgramApp extends PhoneApp {
 
     public static void receive(S2C.GramComments c) {
         COMMENTS.put(c.id(), c);
-        // fresh counts (or a deleted post) for every list it is in
-        PAGES.replaceAll((k, page) -> {
-            List<S2C.GramEntry> posts = new ArrayList<>();
-            for (S2C.GramEntry e : page.posts()) {
-                if (e.id() != c.id()) posts.add(e);
-                else c.post().ifPresent(posts::add);
-            }
-            return new Page(posts, page.more(), page.info());
-        });
+        patch(c.id(), e -> c.post().orElse(null)); // fresh counts, or gone
+    }
+
+    public static void receive(S2C.GramUsers u) {
+        USERS.put(u.query(), u.users());
     }
 
     public static void reset() {
         PAGES.clear();
         COMMENTS.clear();
+        USERS.clear();
     }
 
-    /** Changes a post in every list (a like, a deletion) before the server answers. */
+    /** Changes a post in every list (a like, a deletion) before the server answers; null removes it. */
     private static void patch(long id, java.util.function.UnaryOperator<S2C.GramEntry> change) {
         PAGES.replaceAll((k, page) -> {
             List<S2C.GramEntry> posts = new ArrayList<>();
@@ -70,111 +76,47 @@ public class BlockgramApp extends PhoneApp {
         });
     }
 
-    private final String profile; // null = the feed
-    private int mode; // 0 everyone, 1 following
-    private boolean requested;
-    private long confirmDelete;
-
-    public BlockgramApp() {
-        this.profile = null;
+    private static S2C.GramEntry find(long id) {
+        for (Page p : PAGES.values()) for (S2C.GramEntry e : p.posts()) if (e.id() == id) return e;
+        return null;
     }
 
-    /** A player's profile: their posts, followers, and a follow button. */
-    public BlockgramApp(String profile) {
-        this.profile = profile;
+    /** Follow or unfollow, shown everywhere at once. */
+    static void follow(String name, boolean follow) {
+        UiKit.click();
+        ClientPlayNetworking.send(new C2S.GramFollow(name, follow));
+        PAGES.replaceAll((k, page) -> {
+            List<S2C.GramEntry> posts = new ArrayList<>();
+            for (S2C.GramEntry e : page.posts()) posts.add(e.owner().equals(name) ? e.withFollowed(follow) : e);
+            return new Page(posts, page.more(), page.info().map(i -> i.name().equals(name) ? i.withFollowed(follow) : i));
+        });
+        USERS.replaceAll((k, list) -> list.stream().map(u -> u.name().equals(name)
+                ? new S2C.GramUser(u.name(), Math.max(0, u.followers() + (follow ? 1 : -1)), u.posts(), follow) : u).toList());
     }
 
-    @Override
-    public String id() {
-        return "blockgram";
-    }
+    // ------------------------------------------------------------------ drawing helpers
 
-    private int listMode() {
-        return profile == null ? mode : 2;
-    }
-
-    private String key() {
-        return listMode() + ":" + (profile == null ? "" : profile);
-    }
-
-    private void load(long before) {
-        ClientPlayNetworking.send(new C2S.GramFeed(listMode(), profile == null ? "" : profile, before));
-    }
-
-    @Override
-    protected void build(LinearLayout col) {
-        String me = mc.player == null ? "" : mc.player.getName().getString();
-        UiKit.Button trailing = profile == null
-                ? new UiKit.Button(40, 14, Component.translatable("smartphone.gram.new"), UiKit.Style.TINTED, UiKit.PINK,
-                        () -> phone.open(new PhotosApp(photo -> phone.open(new NewPost(photo)))))
-                : null;
-        header(col, profile == null ? Component.translatable("smartphone.app.blockgram") : Component.literal(profile), trailing);
-        if (!requested) {
-            requested = true;
-            load(0);
+    /** The player's face from their skin when the game knows it (online), else a coloured letter. */
+    static void face(GuiGraphicsExtractor g, int x, int y, int size, String name, boolean ring) {
+        if (ring) {
+            UiKit.circle(g, x + size / 2, y + size / 2, size / 2 + 2, PINK);
+            UiKit.circle(g, x + size / 2 + 1, y + size / 2 - 1, size / 2 + 1, ORANGE);
+            UiKit.circle(g, x + size / 2, y + size / 2, size / 2 + 1, UiKit.BG);
         }
-        Page page = PAGES.get(key());
-        if (profile == null) {
-            col.addChild(new UiKit.Segmented(w, List.of(Component.translatable("smartphone.gram.tab.all"),
-                    Component.translatable("smartphone.gram.tab.following"), Component.translatable("smartphone.gram.tab.me")), mode, i -> {
-                if (i == 2) {
-                    phone.open(new BlockgramApp(me));
-                    return;
-                }
-                mode = i;
-                requested = false;
-                phone.refresh();
-            }));
-        } else if (page != null && page.info().isPresent()) {
-            profileHeader(col, page.info().get());
+        var conn = net.minecraft.client.Minecraft.getInstance().getConnection();
+        var info = conn == null ? null : conn.getPlayerInfo(name);
+        if (info == null) {
+            UiKit.avatar(g, x, y, size, name, false);
+            return;
         }
-        UiKit.ScrollList list = list("posts" + mode, 6, true);
-        col.addChild(list);
-        List<UiKit.Row> rows = new ArrayList<>();
-        if (page == null) {
-            rows.add(UiKit.textRow(Component.translatable("smartphone.loading"), UiKit.TEXT_3));
-        } else {
-            if (page.posts().isEmpty()) {
-                rows.add(UiKit.textRow(Component.translatable(profile != null ? "smartphone.gram.empty_profile"
-                        : mode == 1 ? "smartphone.gram.empty_following" : "smartphone.gram.empty"), UiKit.TEXT_2));
-            }
-            for (S2C.GramEntry e : page.posts()) rows.add(new PostRow(e));
-            if (page.more()) {
-                long last = page.posts().get(page.posts().size() - 1).id();
-                rows.add(new UiKit.ListRow(null, Component.translatable("smartphone.gram.more"), null, null, 0, () -> load(last)));
-            }
-        }
-        list.rows(rows);
-    }
-
-    private void profileHeader(LinearLayout col, S2C.GramProfile p) {
-        col.addChild(new UiKit.Canvas(w, 30, (g, x, y, cw, ch, hov, mx, my) -> {
-            UiKit.avatar(g, x, y + 3, 22, p.name(), false);
-            int cx = x + 28, step = (cw - 28) / 3;
-            stat(g, cx, y + 4, p.posts(), "smartphone.gram.posts");
-            stat(g, cx + step, y + 4, p.followers(), "smartphone.gram.followers");
-            stat(g, cx + 2 * step, y + 4, p.following(), "smartphone.gram.following");
-        }));
-        if (!p.me()) {
-            col.addChild(new UiKit.Button(w, 16, Component.translatable(p.followed() ? "smartphone.gram.unfollow" : "smartphone.gram.follow"),
-                    p.followed() ? UiKit.Style.GREY : UiKit.Style.FILLED, UiKit.BLUE, () -> {
-                        UiKit.click();
-                        ClientPlayNetworking.send(new C2S.GramFollow(p.name(), !p.followed()));
-                    }));
-        }
-    }
-
-    private void stat(GuiGraphicsExtractor g, int x, int y, int n, String key) {
-        g.text(font, PhoneFont.bold(Component.literal(Integer.toString(n))), x, y, UiKit.TEXT, false);
-        g.pose().pushMatrix();
-        g.pose().translate(x, y + 11);
-        g.pose().scale(0.7f, 0.7f);
-        g.text(font, Component.translatable(key), 0, 0, UiKit.TEXT_2, false);
-        g.pose().popMatrix();
+        Identifier skin = info.getSkin().body().texturePath();
+        int inset = Math.max(1, size / 7); // a square face inside the round ring
+        int s = size - 2 * inset;
+        g.blit(RenderPipelines.GUI_TEXTURED, skin, x + inset, y + inset, 8, 8, s, s, 8, 8, 64, 64);
+        g.blit(RenderPipelines.GUI_TEXTURED, skin, x + inset, y + inset, 40, 8, s, s, 8, 8, 64, 64);
     }
 
     static void heart(GuiGraphicsExtractor g, int x, int y, boolean filled, int color) {
-        // 9x8 pixel heart
         String[] rows = {".XX...XX.", "XXXX.XXXX", "XXXXXXXXX", "XXXXXXXXX", ".XXXXXXX.", "..XXXXX..", "...XXX...", "....X...."};
         for (int r = 0; r < rows.length; r++) {
             for (int c = 0; c < 9; c++) {
@@ -186,13 +128,411 @@ public class BlockgramApp extends PhoneApp {
         }
     }
 
-    static void bubble(GuiGraphicsExtractor g, int x, int y, int color) {
-        UiKit.roundRect(g, x, y, 10, 7, 3, color);
-        UiKit.roundRect(g, x + 1, y + 1, 8, 5, 2, UiKit.BG);
-        g.fill(x + 2, y + 7, x + 4, y + 9, color);
+    static void bubble(GuiGraphicsExtractor g, int x, int y, int color, int bg) {
+        UiKit.roundRect(g, x, y, 10, 8, 4, color);
+        UiKit.roundRect(g, x + 1, y + 1, 8, 6, 3, bg);
+        g.fill(x + 1, y + 7, x + 3, y + 9, color);
     }
 
-    /** One post: name and time, the photo (square), likes and comments, caption. */
+    private static void icon(GuiGraphicsExtractor g, int tab, int cx, int cy, boolean on) {
+        int c = on ? UiKit.TEXT : UiKit.TEXT_2;
+        switch (tab) {
+            case 0 -> { // house
+                for (int i = 0; i < 5; i++) g.fill(cx - i - 1, cy - 4 + i, cx + i + 1, cy - 3 + i, c);
+                g.fill(cx - 4, cy + 1, cx + 4, cy + 5, c);
+                if (!on) g.fill(cx - 3, cy + 1, cx + 3, cy + 4, UiKit.BG);
+                g.fill(cx - 1, cy + 2, cx + 1, cy + 5, on ? UiKit.BG : c);
+            }
+            case 1 -> { // magnifier
+                UiKit.circle(g, cx - 1, cy - 1, 4, c);
+                UiKit.circle(g, cx - 1, cy - 1, on ? 2 : 3, UiKit.BG);
+                for (int i = 0; i < 3; i++) g.fill(cx + 2 + i, cy + 2 + i, cx + 4 + i, cy + 4 + i, c);
+            }
+            case 2 -> { // plus in a rounded square
+                UiKit.roundRect(g, cx - 5, cy - 5, 10, 10, 3, c);
+                UiKit.roundRect(g, cx - 4, cy - 4, 8, 8, 2, UiKit.BG);
+                g.fill(cx - 2, cy, cx + 3, cy + 1, c);
+                g.fill(cx, cy - 2, cx + 1, cy + 3, c);
+            }
+            default -> { // you
+                String me = net.minecraft.client.Minecraft.getInstance().player == null ? "" : net.minecraft.client.Minecraft.getInstance().player.getName().getString();
+                if (on) UiKit.circle(g, cx, cy, 6, c);
+                face(g, cx - 5, cy - 5, 10, me, false);
+            }
+        }
+    }
+
+    /** A pill-shaped Follow / Following button. */
+    static void followPill(GuiGraphicsExtractor g, net.minecraft.client.gui.Font font, int x, int y, int w, boolean followed) {
+        UiKit.roundRect(g, x, y, w, 12, 4, followed ? UiKit.SURFACE_2 : UiKit.BLUE);
+        Component t = PhoneFont.bold(Component.translatable(followed ? "smartphone.gram.following_btn" : "smartphone.gram.follow"));
+        g.text(font, t, x + (w - font.width(t)) / 2, y + 2, followed ? UiKit.TEXT : UiKit.WHITE, false);
+    }
+
+    private void small(GuiGraphicsExtractor g, Component text, int x, int y, int color) {
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(0.75f, 0.75f);
+        g.text(font, text, 0, 0, color, false);
+        g.pose().popMatrix();
+    }
+
+    // ------------------------------------------------------------------ the screen
+
+    private final String profile;          // a player's profile, or null
+    private final S2C.GramEntry single;    // one post (opened from a grid), or null
+    private int tab;                        // root only: 0 home, 1 search, 3 profile
+    private String query = "";
+    private final Set<String> asked = new HashSet<>();
+    private long confirmDelete, lastTapPost, lastTapTime, heartPost, heartTime;
+
+    public BlockgramApp() {
+        this(null, null);
+    }
+
+    /** A player's profile. */
+    public BlockgramApp(String profile) {
+        this(profile, null);
+    }
+
+    /** One post. */
+    public BlockgramApp(S2C.GramEntry single) {
+        this(null, single);
+    }
+
+    private BlockgramApp(String profile, S2C.GramEntry single) {
+        this.profile = profile;
+        this.single = single;
+    }
+
+    @Override
+    public String id() {
+        return "blockgram";
+    }
+
+    private boolean root() {
+        return profile == null && single == null;
+    }
+
+    private String me() {
+        return mc.player == null ? "" : mc.player.getName().getString();
+    }
+
+    /** Asks the server once per screen for a list. */
+    private void ask(String key, Runnable send) {
+        if (asked.add(key)) send.run();
+    }
+
+    private void feed(int mode, String key, long before) {
+        ClientPlayNetworking.send(new C2S.GramFeed(mode, key, before));
+    }
+
+    @Override
+    protected void build(LinearLayout col) {
+        List<UiKit.Row> rows = new ArrayList<>();
+        if (single != null) {
+            header(col, Component.translatable("smartphone.gram.post_title"), null);
+            S2C.GramEntry e = find(single.id());
+            rows.add(e != null ? new PostRow(e) : new PostRow(single));
+        } else if (profile != null) {
+            header(col, Component.literal(profile), null);
+            profileRows(rows, profile);
+        } else if (tab == 0) {
+            col.addChild(new UiKit.Canvas(w, 20, (g, x, y, cw, ch, hov, mx, my) -> {
+                g.pose().pushMatrix();
+                g.pose().translate(x + 1, y + 4);
+                g.pose().scale(1.5f, 1.5f);
+                g.text(font, PhoneFont.bold(Component.literal("Blockgram")), 0, 0, UiKit.TEXT, false);
+                g.pose().popMatrix();
+            }));
+            homeRows(rows);
+        } else if (tab == 1) {
+            col.addChild(field("q", w, Component.translatable("smartphone.gram.search_hint"), 32, () -> {
+                query = text("q").strip();
+                asked.removeIf(k -> k.startsWith("s:"));
+                phone.refresh();
+            }), s -> s.paddingTop(2).paddingBottom(4));
+            searchRows(rows);
+        } else {
+            col.addChild(new UiKit.Canvas(w, 18, (g, x, y, cw, ch, hov, mx, my) ->
+                    g.text(font, PhoneFont.bold(Component.literal(me())), x + 1, y + 4, UiKit.TEXT, false)));
+            profileRows(rows, me());
+        }
+        UiKit.ScrollList list = list("l" + tab + (profile == null ? "" : profile) + query, 0, true);
+        col.addChild(list);
+        list.rows(rows);
+    }
+
+    private void homeRows(List<UiKit.Row> rows) {
+        ask("home", () -> {
+            feed(0, "", 0);
+            ClientPlayNetworking.send(new C2S.GramSearch(""));
+        });
+        List<S2C.GramUser> suggest = USERS.getOrDefault("", List.of()).stream().filter(u -> !u.followed()).limit(3).toList();
+        if (!suggest.isEmpty()) rows.add(new SuggestRow(suggest));
+        postRows(rows, PAGES.get("0:"), 0, "", "smartphone.gram.empty");
+    }
+
+    private void searchRows(List<UiKit.Row> rows) {
+        if (!query.isEmpty()) {
+            ask("s:u" + query, () -> ClientPlayNetworking.send(new C2S.GramSearch(query)));
+            List<S2C.GramUser> users = USERS.get(query);
+            if (users != null) {
+                rows.add(label("smartphone.gram.people"));
+                if (users.isEmpty()) rows.add(UiKit.textRow(Component.translatable("smartphone.gram.no_people"), UiKit.TEXT_3));
+                for (S2C.GramUser u : users) rows.add(new UserRow(u));
+                rows.add(label("smartphone.gram.posts_label"));
+            }
+        }
+        ask("s:p" + query, () -> feed(3, query, 0));
+        gridRows(rows, PAGES.get("3:" + query), 3, query, query.isEmpty() ? "smartphone.gram.empty" : "smartphone.gram.no_posts_found");
+    }
+
+    private void profileRows(List<UiKit.Row> rows, String name) {
+        ask("p:" + name, () -> feed(2, name, 0));
+        Page page = PAGES.get("2:" + name);
+        if (page != null && page.info().isPresent()) rows.add(new ProfileRow(page.info().get()));
+        gridRows(rows, page, 2, name, "smartphone.gram.empty_profile");
+    }
+
+    private void postRows(List<UiKit.Row> rows, Page page, int mode, String key, String empty) {
+        if (page == null) {
+            rows.add(UiKit.textRow(Component.translatable("smartphone.loading"), UiKit.TEXT_3));
+            return;
+        }
+        if (page.posts().isEmpty()) rows.add(UiKit.textRow(Component.translatable(empty), UiKit.TEXT_2));
+        for (S2C.GramEntry e : page.posts()) rows.add(new PostRow(e));
+        more(rows, page, mode, key);
+    }
+
+    private void gridRows(List<UiKit.Row> rows, Page page, int mode, String key, String empty) {
+        if (page == null) {
+            rows.add(UiKit.textRow(Component.translatable("smartphone.loading"), UiKit.TEXT_3));
+            return;
+        }
+        if (page.posts().isEmpty()) rows.add(UiKit.textRow(Component.translatable(empty), UiKit.TEXT_2));
+        for (int i = 0; i < page.posts().size(); i += 3) rows.add(new GridRow(page.posts().subList(i, Math.min(i + 3, page.posts().size()))));
+        more(rows, page, mode, key);
+    }
+
+    private void more(List<UiKit.Row> rows, Page page, int mode, String key) {
+        if (!page.more() || page.posts().isEmpty()) return;
+        long last = page.posts().get(page.posts().size() - 1).id();
+        rows.add(new UiKit.ListRow(null, Component.translatable("smartphone.gram.more"), null, null, 0, () -> feed(mode, key, last)));
+    }
+
+    private UiKit.Row label(String key) {
+        return new UiKit.Row() {
+            public int height(int width) { return 14; }
+            public void draw(GuiGraphicsExtractor g, int x, int y, int width, boolean hovered, int mx, int my) {
+                g.text(font, PhoneFont.bold(Component.translatable(key)), x + 2, y + 4, UiKit.TEXT, false);
+            }
+        };
+    }
+
+    /** The tab bar (root only). */
+    @Override
+    protected void buildBottom(LinearLayout bottom) {
+        if (!root()) return;
+        LinearLayout bar = LinearLayout.horizontal();
+        int cw = w / 4;
+        for (int i : new int[]{0, 1, 2, 3}) {
+            UiKit.Canvas c = new UiKit.Canvas(i == 3 ? w - 3 * cw : cw, 20, (g, x, y, ww, hh, hov, mx, my) -> {
+                g.fill(x, y, x + ww, y + 1, UiKit.SEPARATOR);
+                icon(g, i, x + ww / 2, y + 11, tab == i);
+            });
+            c.onClick(() -> {
+                UiKit.click();
+                if (i == 2) {
+                    phone.open(new PhotosApp(photo -> phone.open(new NewPost(photo))));
+                    return;
+                }
+                if (tab == i && i == 0) {
+                    asked.remove("home"); // tap Home again = refresh
+                }
+                if (i == 3) asked.remove("p:" + me());
+                tab = i;
+                phone.refresh();
+            });
+            bar.addChild(c);
+        }
+        bottom.addChild(bar);
+    }
+
+    @Override
+    protected void onUpdate(PhoneScreen.Update update) {
+        if (update == PhoneScreen.Update.GRAM || update == PhoneScreen.Update.PHOTO) phone.refresh();
+    }
+
+    // ------------------------------------------------------------------ rows
+
+    /** "Suggested for you": up to three people with a Follow button. */
+    private class SuggestRow implements UiKit.Row {
+        private final List<S2C.GramUser> users;
+
+        SuggestRow(List<S2C.GramUser> users) {
+            this.users = users;
+        }
+
+        public int height(int width) {
+            return 78;
+        }
+
+        public void draw(GuiGraphicsExtractor g, int x, int y, int width, boolean hovered, int mx, int my) {
+            g.text(font, PhoneFont.bold(Component.translatable("smartphone.gram.suggested")), x + 2, y + 2, UiKit.TEXT, false);
+            int cw = (width - 4) / 3;
+            for (int i = 0; i < users.size(); i++) {
+                S2C.GramUser u = users.get(i);
+                int cx = x + i * (cw + 2);
+                UiKit.roundRect(g, cx, y + 13, cw, 62, 6, UiKit.SURFACE);
+                face(g, cx + cw / 2 - 11, y + 18, 22, u.name(), false);
+                String n = font.plainSubstrByWidth(u.name(), cw - 4);
+                g.text(font, n, cx + (cw - font.width(n)) / 2, y + 43, UiKit.TEXT, false);
+                followPill(g, font, cx + 3, y + 58, cw - 6, u.followed());
+            }
+        }
+
+        public boolean clickable() {
+            return true;
+        }
+
+        public void click(int mx, int my, int width) {
+            int cw = (width - 4) / 3, i = mx / (cw + 2);
+            if (i < 0 || i >= users.size() || my < 13) return;
+            S2C.GramUser u = users.get(i);
+            if (my >= 56) follow(u.name(), !u.followed());
+            else phone.open(new BlockgramApp(u.name()));
+            phone.refresh();
+        }
+    }
+
+    /** A player found by search. */
+    private class UserRow implements UiKit.Row {
+        private final S2C.GramUser u;
+
+        UserRow(S2C.GramUser u) {
+            this.u = u;
+        }
+
+        public int height(int width) {
+            return 24;
+        }
+
+        public void draw(GuiGraphicsExtractor g, int x, int y, int width, boolean hovered, int mx, int my) {
+            if (hovered) UiKit.roundRect(g, x, y, width, 24, 4, UiKit.SURFACE);
+            face(g, x + 2, y + 3, 18, u.name(), false);
+            g.text(font, PhoneFont.bold(Component.literal(u.name())), x + 24, y + 3, UiKit.TEXT, false);
+            small(g, Component.translatable("smartphone.gram.user_line", u.followers(), u.posts()), x + 24, y + 14, UiKit.TEXT_2);
+            followPill(g, font, x + width - 46, y + 6, 44, u.followed());
+        }
+
+        public boolean clickable() {
+            return true;
+        }
+
+        public void click(int mx, int my, int width) {
+            if (mx > width - 48) follow(u.name(), !u.followed());
+            else phone.open(new BlockgramApp(u.name()));
+            phone.refresh();
+        }
+    }
+
+    /** Face with a ring, counts, name and bio, and Follow or Edit profile. */
+    private class ProfileRow implements UiKit.Row {
+        private final S2C.GramProfile p;
+
+        ProfileRow(S2C.GramProfile p) {
+            this.p = p;
+        }
+
+        private List<FormattedCharSequence> bio(int width) {
+            return p.bio().isEmpty() ? List.of() : font.split(Component.literal(p.bio()), width - 4);
+        }
+
+        public int height(int width) {
+            return 40 + bio(width).size() * 10 + 20;
+        }
+
+        public void draw(GuiGraphicsExtractor g, int x, int y, int width, boolean hovered, int mx, int my) {
+            face(g, x + 4, y + 6, 26, p.name(), true);
+            int cx = x + 36, step = (width - 36) / 3;
+            stat(g, cx + step / 2, y + 9, p.posts(), "smartphone.gram.posts");
+            stat(g, cx + step + step / 2, y + 9, p.followers(), "smartphone.gram.followers");
+            stat(g, cx + 2 * step + step / 2, y + 9, p.following(), "smartphone.gram.following");
+            g.text(font, PhoneFont.bold(Component.literal(p.name())), x + 2, y + 37, UiKit.TEXT, false);
+            int by = y + 48;
+            for (FormattedCharSequence l : bio(width)) {
+                g.text(font, l, x + 2, by, UiKit.TEXT, false);
+                by += 10;
+            }
+            if (p.me()) {
+                UiKit.roundRect(g, x + 2, by + 2, width - 4, 13, 4, UiKit.SURFACE_2);
+                UiKit.textCentered(g, PhoneFont.bold(Component.translatable("smartphone.gram.edit_profile")), x + width / 2, by + 5, UiKit.TEXT);
+            } else {
+                UiKit.roundRect(g, x + 2, by + 2, width - 4, 13, 4, p.followed() ? UiKit.SURFACE_2 : UiKit.BLUE);
+                UiKit.textCentered(g, PhoneFont.bold(Component.translatable(p.followed() ? "smartphone.gram.following_btn" : "smartphone.gram.follow")),
+                        x + width / 2, by + 5, p.followed() ? UiKit.TEXT : UiKit.WHITE);
+            }
+        }
+
+        private void stat(GuiGraphicsExtractor g, int cx, int y, int n, String key) {
+            Component num = PhoneFont.bold(Component.literal(Integer.toString(n)));
+            g.text(font, num, cx - font.width(num) / 2, y, UiKit.TEXT, false);
+            Component label = Component.translatable(key);
+            small(g, label, cx - (int) (font.width(label) * 0.375f), y + 11, UiKit.TEXT_2);
+        }
+
+        public boolean clickable() {
+            return true;
+        }
+
+        public void click(int mx, int my, int width) {
+            if (my < height(width) - 20) return;
+            if (p.me()) phone.open(new EditProfile(p.bio()));
+            else {
+                follow(p.name(), !p.followed());
+                phone.refresh();
+            }
+        }
+    }
+
+    /** Three square photos; tap one to open the post. */
+    private class GridRow implements UiKit.Row {
+        private final List<S2C.GramEntry> posts;
+
+        GridRow(List<S2C.GramEntry> posts) {
+            this.posts = posts;
+        }
+
+        public int height(int width) {
+            return (width - 2) / 3 + 1;
+        }
+
+        public void draw(GuiGraphicsExtractor g, int x, int y, int width, boolean hovered, int mx, int my) {
+            int side = (width - 2) / 3;
+            for (int i = 0; i < posts.size(); i++) {
+                int px = x + i * (side + 1);
+                PhotoCache.Photo p = PhotoCache.get(posts.get(i).photo());
+                if (p == null) g.fill(px, y, px + side, y + side, UiKit.SURFACE_2);
+                else {
+                    int s = Math.min(p.width(), p.height());
+                    g.blit(RenderPipelines.GUI_TEXTURED, p.texture(), px, y, (p.width() - s) / 2f, (p.height() - s) / 2f, side, side, s, s, p.width(), p.height());
+                }
+                if (hovered && my >= 0 && mx >= px - x && mx < px - x + side) g.fill(px, y, px + side, y + side, 0x33FFFFFF);
+            }
+        }
+
+        public boolean clickable() {
+            return true;
+        }
+
+        public void click(int mx, int my, int width) {
+            int i = mx / ((width - 2) / 3 + 1);
+            if (i >= 0 && i < posts.size()) phone.open(new BlockgramApp(posts.get(i)));
+        }
+    }
+
+    /** One post: face, name (and Follow), the square photo, heart and comment, likes, caption, comments link, time. */
     private class PostRow implements UiKit.Row {
         private final S2C.GramEntry e;
 
@@ -200,45 +540,65 @@ public class BlockgramApp extends PhoneApp {
             this.e = e;
         }
 
+        private Component captionText() {
+            return Component.empty().append(PhoneFont.bold(Component.literal(e.owner()))).append(" " + e.caption());
+        }
+
         private List<FormattedCharSequence> caption(int width) {
-            return e.caption().isEmpty() ? List.of() : font.split(Component.literal(e.caption()), width - 4);
+            return e.caption().isEmpty() ? List.of() : font.split(captionText(), width - 4);
         }
 
         @Override
         public int height(int width) {
-            List<FormattedCharSequence> c = caption(width);
-            return 16 + width + 15 + c.size() * 10 + 2;
+            return 20 + width + 14 + 11 + caption(width).size() * 10 + (e.comments() > 0 ? 10 : 0) + 10 + 6;
         }
 
         @Override
         public void draw(GuiGraphicsExtractor g, int x, int y, int width, boolean hovered, int mx, int my) {
-            UiKit.avatar(g, x, y + 1, 12, e.owner(), false);
-            g.text(font, PhoneFont.bold(Component.literal(e.owner())), x + 16, y + 3, UiKit.TEXT, false);
-            UiKit.textRight(g, NotificationsApp.ago(e.time()), x + width - 2, y + 3, UiKit.TEXT_3);
-            int iy = y + 16;
+            boolean mine = e.owner().equals(me());
+            face(g, x + 3, y + 4, 12, e.owner(), true);
+            g.text(font, PhoneFont.bold(Component.literal(e.owner())), x + 21, y + 3, UiKit.TEXT, false);
+            if (!e.followed() && !mine) {
+                small(g, Component.translatable("smartphone.gram.suggested_short"), x + 21, y + 13, UiKit.TEXT_2);
+                int nx = x + 23 + font.width(PhoneFont.bold(Component.literal(e.owner())));
+                g.text(font, PhoneFont.bold(Component.translatable("smartphone.gram.follow")), nx, y + 3, UiKit.BLUE, false);
+            }
+            if (e.canDelete()) {
+                Component del = confirmDelete == e.id() ? Component.translatable("smartphone.gram.delete_confirm") : Component.literal("•••");
+                UiKit.textRight(g, del, x + width - 2, y + 6, confirmDelete == e.id() ? UiKit.RED : UiKit.TEXT);
+            }
+            int iy = y + 20;
             PhotoCache.Photo p = PhotoCache.get(e.photo());
-            if (p == null) {
-                g.fill(x, iy, x + width, iy + width, UiKit.SURFACE_2);
-                UiKit.textCentered(g, Component.translatable("smartphone.photos.loading"), x + width / 2, iy + width / 2 - 4, UiKit.TEXT_3);
-            } else {
-                int side = Math.min(p.width(), p.height());
-                g.blit(RenderPipelines.GUI_TEXTURED, p.texture(), x, iy, (p.width() - side) / 2f, (p.height() - side) / 2f,
-                        width, width, side, side, p.width(), p.height());
+            if (p == null) g.fill(x, iy, x + width, iy + width, UiKit.SURFACE_2);
+            else {
+                int s = Math.min(p.width(), p.height());
+                g.blit(RenderPipelines.GUI_TEXTURED, p.texture(), x, iy, (p.width() - s) / 2f, (p.height() - s) / 2f, width, width, s, s, p.width(), p.height());
+            }
+            long since = System.currentTimeMillis() - heartTime;
+            if (heartPost == e.id() && since < 700) { // the big heart after a double tap
+                int a = (int) (255 * Math.min(1, (700 - since) / 300.0));
+                float sc = 4f + Math.min(1, since / 150f);
+                g.pose().pushMatrix();
+                g.pose().translate(x + width / 2f - 4.5f * sc, iy + width / 2f - 4 * sc);
+                g.pose().scale(sc, sc);
+                heart(g, 0, 0, true, (a << 24) | 0xFFFFFF);
+                g.pose().popMatrix();
             }
             int ay = iy + width + 4;
-            heart(g, x + 2, ay, e.liked(), e.liked() ? UiKit.RED : UiKit.TEXT);
-            g.text(font, Integer.toString(e.likes()), x + 14, ay, UiKit.TEXT, false);
-            bubble(g, x + 34, ay, UiKit.TEXT);
-            g.text(font, Integer.toString(e.comments()), x + 47, ay, UiKit.TEXT, false);
-            if (e.canDelete()) {
-                Component del = Component.translatable(confirmDelete == e.id() ? "smartphone.gram.delete_confirm" : "smartphone.gram.delete");
-                UiKit.textRight(g, del, x + width - 2, ay, UiKit.RED);
-            }
-            int cy = ay + 13;
+            heart(g, x + 2, ay, e.liked(), e.liked() ? 0xFFFF3040 : UiKit.TEXT);
+            bubble(g, x + 16, ay, UiKit.TEXT, UiKit.BG);
+            int ty = ay + 13;
+            g.text(font, PhoneFont.bold(Component.translatable("smartphone.gram.likes", e.likes())), x + 2, ty, UiKit.TEXT, false);
+            ty += 11;
             for (FormattedCharSequence line : caption(width)) {
-                g.text(font, line, x + 2, cy, UiKit.TEXT_2, false);
-                cy += 10;
+                g.text(font, line, x + 2, ty, UiKit.TEXT, false);
+                ty += 10;
             }
+            if (e.comments() > 0) {
+                g.text(font, Component.translatable("smartphone.gram.view_comments", e.comments()), x + 2, ty, UiKit.TEXT_3, false);
+                ty += 10;
+            }
+            small(g, NotificationsApp.ago(e.time()), x + 2, ty + 1, UiKit.TEXT_3);
         }
 
         @Override
@@ -248,40 +608,48 @@ public class BlockgramApp extends PhoneApp {
 
         @Override
         public void click(int mx, int my, int width) {
-            int ay = 16 + width + 4;
-            if (my < 16) {
-                if (profile == null || !profile.equals(e.owner())) phone.open(new BlockgramApp(e.owner()));
-            } else if (my < 16 + width) {
-                if (!e.liked()) like(); // tap the photo to like it
-            } else if (my < ay + 12) {
-                if (mx < 30) like();
-                else if (mx < 62) phone.open(new Comments(e));
-                else if (e.canDelete() && mx > width - 50) {
+            int iy = 20, ay = iy + width + 4;
+            boolean mine = e.owner().equals(me());
+            if (my < iy) {
+                if (e.canDelete() && mx > width - 30) {
                     if (confirmDelete != e.id()) confirmDelete = e.id();
                     else {
                         ClientPlayNetworking.send(new C2S.GramDelete(e.id(), 0));
                         patch(e.id(), x -> null);
                         confirmDelete = 0;
+                        if (single != null) phone.back();
                     }
-                    phone.refresh();
+                } else if (!e.followed() && !mine && mx > 21 + font.width(PhoneFont.bold(Component.literal(e.owner())))
+                        && mx < 25 + font.width(PhoneFont.bold(Component.literal(e.owner()))) + font.width(PhoneFont.bold(Component.translatable("smartphone.gram.follow")))) {
+                    follow(e.owner(), true);
+                } else if (profile == null || !profile.equals(e.owner())) {
+                    phone.open(new BlockgramApp(e.owner()));
                 }
+            } else if (my < iy + width) {
+                long now = System.currentTimeMillis();
+                if (lastTapPost == e.id() && now - lastTapTime < 350) { // double tap: like (never unlike), with the big heart
+                    heartPost = e.id();
+                    heartTime = now;
+                    if (!e.liked()) like(true);
+                    lastTapPost = 0;
+                } else {
+                    lastTapPost = e.id();
+                    lastTapTime = now;
+                }
+            } else if (my < ay + 11) {
+                if (mx < 14) like(!e.liked());
+                else if (mx < 30) phone.open(new Comments(e));
             } else {
                 phone.open(new Comments(e));
             }
-        }
-
-        private void like() {
-            UiKit.click();
-            boolean now = !e.liked();
-            ClientPlayNetworking.send(new C2S.GramLike(e.id(), now));
-            patch(e.id(), x -> x.withLike(now));
             phone.refresh();
         }
-    }
 
-    @Override
-    protected void onUpdate(PhoneScreen.Update update) {
-        if (update == PhoneScreen.Update.GRAM || update == PhoneScreen.Update.PHOTO) phone.refresh();
+        private void like(boolean like) {
+            UiKit.click();
+            ClientPlayNetworking.send(new C2S.GramLike(e.id(), like));
+            patch(e.id(), x -> x.withLike(like));
+        }
     }
 
     // ------------------------------------------------------------------ comments
@@ -316,14 +684,11 @@ public class BlockgramApp extends PhoneApp {
             UiKit.ScrollList list = list("comments", 4, true);
             col.addChild(list);
             List<UiKit.Row> rows = new ArrayList<>();
-            if (!post.caption().isEmpty()) {
-                rows.add(UiKit.textRow(Component.empty().append(PhoneFont.bold(Component.literal(post.owner())))
-                        .append(" " + post.caption()), UiKit.TEXT));
-            }
+            if (!post.caption().isEmpty()) rows.add(commentRow(post.owner(), post.caption(), post.time(), false, 0));
             if (c == null) rows.add(UiKit.textRow(Component.translatable("smartphone.loading"), UiKit.TEXT_3));
             else if (c.post().isEmpty()) rows.add(UiKit.textRow(Component.translatable("smartphone.gram.gone"), UiKit.TEXT_2));
             else if (c.comments().isEmpty()) rows.add(UiKit.textRow(Component.translatable("smartphone.gram.no_comments"), UiKit.TEXT_3));
-            else for (S2C.GramCommentEntry k : c.comments()) rows.add(commentRow(k));
+            else for (S2C.GramCommentEntry k : c.comments()) rows.add(commentRow(k.name(), k.text(), k.time(), k.canDelete(), k.id()));
             list.rows(rows);
             if (scrollDown) {
                 scrollDown = false;
@@ -331,37 +696,38 @@ public class BlockgramApp extends PhoneApp {
             }
         }
 
-        private UiKit.Row commentRow(S2C.GramCommentEntry k) {
-            Component text = Component.empty().append(PhoneFont.bold(Component.literal(k.name()))).append(" " + k.text());
+        private UiKit.Row commentRow(String name, String body, long time, boolean canDelete, long id) {
+            Component text = Component.empty().append(PhoneFont.bold(Component.literal(name))).append(" " + body);
             return new UiKit.Row() {
                 private List<FormattedCharSequence> lines(int width) {
-                    return font.split(text, width - (k.canDelete() ? 14 : 2));
+                    return font.split(text, width - 24 - (canDelete ? 10 : 0));
                 }
 
                 public int height(int width) {
-                    return lines(width).size() * 10 + 9;
+                    return Math.max(18, lines(width).size() * 10 + 10);
                 }
 
                 public void draw(GuiGraphicsExtractor g, int x, int y, int width, boolean hovered, int mx, int my) {
+                    face(g, x + 1, y + 1, 14, name, false);
                     int yy = y;
                     for (FormattedCharSequence l : lines(width)) {
-                        g.text(font, l, x + 2, yy, UiKit.TEXT, false);
+                        g.text(font, l, x + 20, yy, UiKit.TEXT, false);
                         yy += 10;
                     }
                     g.pose().pushMatrix();
-                    g.pose().translate(x + 2, yy);
-                    g.pose().scale(0.8f, 0.8f);
-                    g.text(font, NotificationsApp.ago(k.time()), 0, 0, UiKit.TEXT_3, false);
+                    g.pose().translate(x + 20, yy);
+                    g.pose().scale(0.75f, 0.75f);
+                    g.text(font, NotificationsApp.ago(time), 0, 0, UiKit.TEXT_3, false);
                     g.pose().popMatrix();
-                    if (k.canDelete()) g.text(font, "×", x + width - 8, y, hovered && mx > width - 12 ? UiKit.RED : UiKit.TEXT_3, false);
+                    if (canDelete) g.text(font, "×", x + width - 8, y, hovered && mx > width - 12 ? UiKit.RED : UiKit.TEXT_3, false);
                 }
 
                 public boolean clickable() {
-                    return k.canDelete();
+                    return canDelete;
                 }
 
                 public void click(int mx, int my, int width) {
-                    if (mx > width - 12 && my < 10) ClientPlayNetworking.send(new C2S.GramDelete(post.id(), k.id()));
+                    if (mx > width - 12 && my < 10) ClientPlayNetworking.send(new C2S.GramDelete(post.id(), id));
                 }
             };
         }
@@ -394,9 +760,9 @@ public class BlockgramApp extends PhoneApp {
         }
     }
 
-    // ------------------------------------------------------------------ posting
+    // ------------------------------------------------------------------ posting and profile
 
-    /** A caption for the photo you picked, then post. */
+    /** A caption for the photo you picked, then share. */
     public static class NewPost extends PhoneApp {
         private final long photo;
 
@@ -428,18 +794,53 @@ public class BlockgramApp extends PhoneApp {
                 int s = Math.min(p.width(), p.height());
                 g.blit(RenderPipelines.GUI_TEXTURED, p.texture(), px, y, (p.width() - s) / 2f, (p.height() - s) / 2f, side, side, s, s, p.width(), p.height());
             }));
-            col.addChild(field("caption", w, Component.translatable("smartphone.gram.caption_hint"), 200, this::post));
-            col.addChild(new UiKit.Button(w, 18, Component.translatable("smartphone.gram.share"), UiKit.Style.FILLED, UiKit.PINK, this::post));
+            col.addChild(field("caption", w, Component.translatable("smartphone.gram.caption_hint"), 200, this::post), s -> s.paddingTop(4));
+            col.addChild(new UiKit.Button(w, 18, Component.translatable("smartphone.gram.share"), UiKit.Style.FILLED, PINK, this::post));
         }
 
         private void post() {
             ClientPlayNetworking.send(new C2S.GramPost(photo, text("caption")));
+            PAGES.remove("0:"); // the home feed comes again with the new post on top
             phone.back();
         }
 
         @Override
         protected void onUpdate(PhoneScreen.Update update) {
             if (update == PhoneScreen.Update.PHOTO) phone.refresh();
+        }
+    }
+
+    /** Your profile text. */
+    public static class EditProfile extends PhoneApp {
+        private final String bio;
+
+        public EditProfile(String bio) {
+            this.bio = bio;
+        }
+
+        @Override
+        public String id() {
+            return "blockgram";
+        }
+
+        @Override
+        public java.util.function.Supplier<PhoneApp> reopener() {
+            return null;
+        }
+
+        @Override
+        protected void build(LinearLayout col) {
+            header(col, Component.translatable("smartphone.gram.edit_profile"), null);
+            if (!fields.containsKey("bio")) fields.put("bio", bio);
+            col.addChild(new UiKit.Label(Component.translatable("smartphone.gram.bio"), UiKit.TEXT_2, w), s -> s.paddingTop(4));
+            col.addChild(field("bio", w, Component.translatable("smartphone.gram.bio_hint"), 120, this::save));
+            col.addChild(new UiKit.Button(w, 18, Component.translatable("smartphone.gram.save"), UiKit.Style.FILLED, UiKit.BLUE, this::save),
+                    s -> s.paddingTop(4));
+        }
+
+        private void save() {
+            ClientPlayNetworking.send(new C2S.GramBio(text("bio")));
+            phone.back();
         }
     }
 }
