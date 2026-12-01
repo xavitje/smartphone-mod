@@ -149,8 +149,8 @@ public class BlockgramApp extends PhoneApp {
 
     private void profileHeader(LinearLayout col, S2C.GramProfile p) {
         col.addChild(new UiKit.Canvas(w, 30, (g, x, y, cw, ch, hov, mx, my) -> {
-            UiKit.avatar(g, x, y + 2, 26, p.name(), false);
-            int cx = x + 34, step = (cw - 34) / 3;
+            UiKit.avatar(g, x, y + 3, 22, p.name(), false);
+            int cx = x + 28, step = (cw - 28) / 3;
             stat(g, cx, y + 4, p.posts(), "smartphone.gram.posts");
             stat(g, cx + step, y + 4, p.followers(), "smartphone.gram.followers");
             stat(g, cx + 2 * step, y + 4, p.following(), "smartphone.gram.following");
@@ -168,7 +168,7 @@ public class BlockgramApp extends PhoneApp {
         g.text(font, PhoneFont.bold(Component.literal(Integer.toString(n))), x, y, UiKit.TEXT, false);
         g.pose().pushMatrix();
         g.pose().translate(x, y + 11);
-        g.pose().scale(0.8f, 0.8f);
+        g.pose().scale(0.7f, 0.7f);
         g.text(font, Component.translatable(key), 0, 0, UiKit.TEXT_2, false);
         g.pose().popMatrix();
     }
@@ -417,7 +417,7 @@ public class BlockgramApp extends PhoneApp {
         @Override
         protected void build(LinearLayout col) {
             header(col, Component.translatable("smartphone.gram.new_title"), null);
-            int side = Math.min(w, Math.max(40, h - 70));
+            int side = Math.min(w, Math.max(40, h - 96)); // room left for the caption field and the button
             col.addChild(new UiKit.Canvas(w, side, (g, x, y, cw, ch, hov, mx, my) -> {
                 PhotoCache.Photo p = PhotoCache.get(photo);
                 int px = x + (cw - side) / 2;

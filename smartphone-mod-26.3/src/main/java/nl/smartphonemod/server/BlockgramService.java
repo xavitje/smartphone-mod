@@ -62,7 +62,7 @@ public final class BlockgramService {
                     + " ORDER BY p.id DESC LIMIT " + (PAGE + 1))) {
                 ps.setLong(1, Math.max(0, before));
                 ps.setString(2, me.toString());
-                ps.setString(3, target == null ? "" : target.toString());
+                if (target != null) ps.setString(3, target.toString()); // ?3 only exists in the profile query
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) posts.add(entry(rs, me, admin));
                 }

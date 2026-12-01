@@ -1,4 +1,4 @@
-# Smartphone Plus (Fabric, Minecraft 26.3) – versie 2.12.1
+# Smartphone Plus (Fabric, Minecraft 26.3) – versie 2.13.0
 
 Een moderne in-game smartphone met twaalf apps en een pinautomaat die diamanten omzet in
 digitaal saldo. De server is altijd de enige autoriteit: de client toont gegevens en stuurt
@@ -39,6 +39,7 @@ verzoeken, maar bepaalt nooit uitkomsten.
 | **Instellingen** | Achtergrond (5 stuks), beltoon, trillen, pop-ups, berichtvoorbeeld, 24-uursklok, privacy (Niemand / Vrienden / Iedereen) en het vriendenbeheer, allemaal op één plek. Daaronder staan de tarieven van de server. |
 | **Opslag** | Lijst van je opslaghubs, plus die van spelers die jou als vriend hebben toegevoegd. Tik op een hub om hem **van overal** te openen, met hetzelfde scherm als bij de hub zelf. Esc brengt je terug naar de telefoon. Kan uit, of geld kosten per keer openen. |
 | **Parkour** | Alle parcours met jouw beste tijd en het record. Tik op een parcours voor de ranglijst en om een speler uit te dagen; een uitdaging accepteer of weiger je ook hier. |
+| **Blockgram** | Foto's uit je galerij plaatsen met een bijschrift. Iedereen op de server ziet ze in de feed (*Iedereen* of *Volgend*), kan liken (tik op het hartje of de foto) en reageren. Tik op een naam voor iemands profiel met posts, volgers en een knop *Volgen*. Je krijgt een melding bij een like, reactie of nieuwe volger. Je eigen posts (en als admin, `smartphone.blockgram.admin`, die van iedereen) kun je verwijderen; een foto die je uit je galerij wist, verdwijnt ook van Blockgram. Max. 60 posts per speler (de oudste gaat eraf). |
 | **Woning** | Je Slimme schakelaars per kamer: overal vandaan aan of uit, een hele kamer tegelijk, naam en kamer kiezen, en de schakelaars van vrienden die ze met je delen. |
 | **CCTV** | Alleen zichtbaar met de rechten `smartphone.cctv.view` (kijken) of `smartphone.cctv.manage` (ook draaien en hernoemen), of als op. Lijst van alle beveiligingscamera's; tik om live mee te kijken. |
 | **Rekenmachine**, **Klok** | Een rekenmachine en een klok die echte tijd én wereldtijd toont. Daarnaast een stopwatch met rondetijden en een timer die afgaat als de telefoon dicht is. |
