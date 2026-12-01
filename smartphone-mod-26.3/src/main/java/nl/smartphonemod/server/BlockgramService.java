@@ -129,7 +129,7 @@ public final class BlockgramService {
                         (SELECT COUNT(*) FROM follows f WHERE f.followee = a.uuid) AS fans,
                         (SELECT COUNT(*) FROM posts p WHERE p.owner = a.uuid) AS n,
                         EXISTS (SELECT 1 FROM follows f WHERE f.follower = ?1 AND f.followee = a.uuid) AS mine
-                    FROM accounts a WHERE a.uuid != ?1 AND """ + (words == null ? "NOT mine AND n > 0" : "a.name_lower LIKE ?2 ESCAPE '\\'")
+                    FROM accounts a WHERE a.uuid != ?1""" + (words == null ? " AND NOT mine AND n > 0" : " AND a.name_lower LIKE ?2 ESCAPE '\\'")
                     + " ORDER BY fans DESC, n DESC, a.name_lower LIMIT " + (words == null ? 12 : 30))) {
                 ps.setString(1, me.toString());
                 if (words != null) ps.setString(2, words);
