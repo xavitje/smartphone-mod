@@ -4,8 +4,12 @@ set -euo pipefail
 PROJECT=1757662
 VERSION=$(grep '^version=' gradle.properties | cut -d= -f2)
 CHANGELOG="changelogs/$VERSION.md"
+CF_TOKEN=$(printf %s "${CF_TOKEN:-}" | tr -d '[:space:]"') # a pasted secret often carries a newline or quotes
+echo "token: ${#CF_TOKEN} characters"
 if [ "${CHECK_ONLY:-}" = true ]; then # token works and CurseForge knows every version name we send; uploads nothing
-  versions=$(curl -sS --fail-with-body -H "X-Api-Token: $CF_TOKEN" https://minecraft.curseforge.com/api/game/versions)
+  # print only the error code: CurseForge echoes the token in its error text and these logs can be public
+  versions=$(curl -sS -H "X-Api-Token: $CF_TOKEN" https://minecraft.curseforge.com/api/game/versions)
+  echo "$versions" | jq -e 'type == "array"' >/dev/null || { echo "CurseForge error: $(echo "$versions" | jq -r '.errorCode? // "?"')"; exit 1; }
   for n in 26.3 Fabric NeoForge Client Server; do
     echo "$versions" | jq -e --arg n "$n" 'any(.[]; .name == $n)' >/dev/null && echo "ok: $n" || { echo "unknown version name: $n"; exit 1; }
   done
@@ -23,9 +27,11 @@ upload() { # jar, loader, relations-json
       gameVersionNames: ["26.3", $loader, "Client", "Server"], relations: {projects: $rel}}')
   echo "$jar: $meta" | head -c 400; echo
   [ "${DRY_RUN:-}" = 1 ] && return
-  curl -sS --fail-with-body -H "X-Api-Token: $CF_TOKEN" --form-string "metadata=$meta" -F "file=@$jar" \
-    "https://minecraft.curseforge.com/api/projects/$PROJECT/upload-file"
-  echo
+  local out
+  out=$(curl -sS -H "X-Api-Token: $CF_TOKEN" --form-string "metadata=$meta" -F "file=@$jar" \
+    "https://minecraft.curseforge.com/api/projects/$PROJECT/upload-file")
+  echo "$out" | jq -e '.id' >/dev/null || { echo "Upload failed: $(echo "$out" | jq -r '"\(.errorCode?) \(.errorMessage? // "" | sub("Token provided: .*"; ""))"')"; exit 1; }
+  echo "uploaded, file id $(echo "$out" | jq -r .id)"
 }
 
 upload "build/libs/smartphone-$VERSION.jar" Fabric '[{"slug": "fabric-api", "type": "requiredDependency"}]'
