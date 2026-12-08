@@ -40,7 +40,7 @@ public class PhoneScreen extends Screen {
 
     public static final int DEFAULT_CASE = 0xFF333337;
     private static final int PAD = 5;
-    private static final long OPEN_MS = 260, NAV_MS = 200, SHAKE_MS = 380, BANNER_MS = 3500;
+    private static final long OPEN_MS = 260, NAV_MS = 150, SHAKE_MS = 380, BANNER_MS = 3500;
 
     /** Set by the camera: reopen into the Photos app after a photo was taken. */
     public static boolean pendingOpenPhotos;
@@ -314,7 +314,7 @@ public class PhoneScreen extends Screen {
 
     private float navOffsetX() {
         float t = (System.currentTimeMillis() - navAt) / (float) NAV_MS;
-        return t >= 1 ? 0 : (1 - easeOut(t)) * screenW * 0.35f * navDir;
+        return t >= 1 ? 0 : (1 - easeOut(t)) * screenW * 0.08f * navDir; // a short settle; a big slide read as a glitch (the old screen is not drawn)
     }
 
     private boolean animating() {
