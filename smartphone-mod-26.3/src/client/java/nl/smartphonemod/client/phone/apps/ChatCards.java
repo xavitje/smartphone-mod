@@ -192,7 +192,7 @@ final class ChatCards {
                 var t = nl.smartphonemod.client.VideoCache.thumb(id);
                 if (t == null) UiKit.roundRect(g, cx, y, cw, ch, 9, UiKit.SURFACE_2);
                 else {
-                    g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, t.texture(), cx, y, 0, 0, cw, ch, t.width(), t.height(), t.width(), t.height());
+                    g.blit(net.minecraft.client.gui.GuiPipeline.TEXTURED, t.texture(), cx, y, 0, 0, cw, ch, t.width(), t.height(), t.width(), t.height());
                     UiKit.cornerMask(g, cx, y, cw, ch, 9, UiKit.BG);
                 }
                 UiKit.circle(g, cx + cw / 2, y + ch / 2, 9, hovered ? 0xCC000000 : 0x99000000);

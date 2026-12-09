@@ -17,17 +17,20 @@ public final class SmartphoneClient implements ClientModInitializer {
         VideoRecorder.init();
         nl.smartphonemod.client.call.CallClient.init();
         PhoneKeys.register();
-        MenuScreens.register(ModMenus.ATM, AtmScreen::new);
-        MenuScreens.register(ModMenus.STORAGE, nl.smartphonemod.client.screen.StorageScreen::new);
-        net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(nl.smartphonemod.registry.ModBlockEntities.CCTV_CAMERA,
+        // 26.4: screens and renderers live in client registries.
+        var MENUS = (net.minecraft.core.WritableRegistry<MenuScreens.ScreenConstructor<?, ?>>) net.minecraft.client.core.registries.BuiltInClientRegistries.MENU_SCREEN;
+        var BER = (net.minecraft.core.WritableRegistry<net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider<?, ?>>) net.minecraft.client.core.registries.BuiltInClientRegistries.BLOCK_ENTITY_RENDERER;
+        MenuScreens.register(MENUS, ModMenus.ATM, AtmScreen::new);
+        MenuScreens.register(MENUS, ModMenus.STORAGE, nl.smartphonemod.client.screen.StorageScreen::new);
+        net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(BER, nl.smartphonemod.registry.ModBlockEntities.CCTV_CAMERA,
                 nl.smartphonemod.client.cctv.CctvCameraRenderer::new);
-        net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(nl.smartphonemod.registry.ModBlockEntities.ATM,
+        net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(BER, nl.smartphonemod.registry.ModBlockEntities.ATM,
                 nl.smartphonemod.client.block.AtmRenderer::new);
-        net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(nl.smartphonemod.registry.ModBlockEntities.STORAGE_HUB,
+        net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(BER, nl.smartphonemod.registry.ModBlockEntities.STORAGE_HUB,
                 nl.smartphonemod.client.block.StorageHubRenderer::new);
-        net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(nl.smartphonemod.registry.ModBlockEntities.NOTICE_BOARD,
+        net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(BER, nl.smartphonemod.registry.ModBlockEntities.NOTICE_BOARD,
                 nl.smartphonemod.client.block.NoticeBoardRenderer::new);
-        net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(nl.smartphonemod.registry.ModBlockEntities.SMART_SWITCH,
+        net.minecraft.client.renderer.blockentity.BlockEntityRenderers.register(BER, nl.smartphonemod.registry.ModBlockEntities.SMART_SWITCH,
                 nl.smartphonemod.client.block.SmartSwitchRenderer::new);
         nl.smartphonemod.board.NoticeBoardBlock.openScreen = nl.smartphonemod.client.block.NoticeBoardScreen::open;
         HudElementRegistry.addLast(nl.smartphonemod.SmartphoneMod.id("pinned_notes"), nl.smartphonemod.client.notes.NotesHud::render);

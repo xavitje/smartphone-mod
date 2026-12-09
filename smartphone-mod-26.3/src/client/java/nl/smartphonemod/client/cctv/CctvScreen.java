@@ -43,7 +43,8 @@ public class CctvScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+    public void extractBackground(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float a = g.partialTicks();
         // No blur or darkening: the camera picture is the background.
     }
 
@@ -91,8 +92,9 @@ public class CctvScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
-        super.extractRenderState(g, mouseX, mouseY, a);
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float a = g.partialTicks();
+        super.extractRenderState(g);
         if (!CctvView.active()) return;
         int w = width, h = height;
         long now = System.currentTimeMillis();

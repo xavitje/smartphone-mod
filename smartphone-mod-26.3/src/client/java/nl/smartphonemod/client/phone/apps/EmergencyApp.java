@@ -71,7 +71,8 @@ public class EmergencyApp extends PhoneApp {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
+            int mouseX = g.mouseX(), mouseY = g.mouseY(); float a = g.partialTicks();
             int cx = getX() + width / 2, cy = getY() + height / 2;
             boolean armed = armed();
             if (armed) {

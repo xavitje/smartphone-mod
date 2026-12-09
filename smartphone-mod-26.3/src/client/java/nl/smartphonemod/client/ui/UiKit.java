@@ -7,7 +7,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.Component;
@@ -88,7 +88,7 @@ public final class UiKit {
 
     public static void click() {
         SoundManager sm = Minecraft.getInstance().getSoundManager();
-        sm.play(SimpleSoundInstance.forUI(ModSounds.TAP, 1.0f, 0.5f));
+        sm.play(SimpleSoundInstance.forUI(net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(ModSounds.TAP), 1.0f, 0.5f));
     }
 
     /** Stable colour for an avatar, derived from a name. */
@@ -250,7 +250,8 @@ public final class UiKit {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
+            int mouseX = g.mouseX(), mouseY = g.mouseY(); float a = g.partialTicks();
             painter.paint(g, getX(), getY(), width, height, isHovered(), mouseX, mouseY);
         }
     }
@@ -300,7 +301,8 @@ public final class UiKit {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
+            int mouseX = g.mouseX(), mouseY = g.mouseY(); float a = g.partialTicks();
             g.pose().pushMatrix();
             g.pose().translate(getX(), getY());
             g.pose().scale(scale, scale);
@@ -325,9 +327,10 @@ public final class UiKit {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
+            int mouseX = g.mouseX(), mouseY = g.mouseY(); float a = g.partialTicks();
             setText(supplier.get());
-            super.extractWidgetRenderState(g, mouseX, mouseY, a);
+            super.extractWidgetRenderState(g);
         }
     }
 
@@ -369,7 +372,8 @@ public final class UiKit {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
+            int mouseX = g.mouseX(), mouseY = g.mouseY(); float a = g.partialTicks();
             boolean hover = isHovered() && enabled;
             int textColor;
             switch (style) {
@@ -418,7 +422,8 @@ public final class UiKit {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
+            int mouseX = g.mouseX(), mouseY = g.mouseY(); float a = g.partialTicks();
             roundRect(g, getX(), getY(), width, height, 6, SURFACE_2);
             int seg = width / options.size();
             for (int i = 0; i < options.size(); i++) {
@@ -451,7 +456,8 @@ public final class UiKit {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
+            int mouseX = g.mouseX(), mouseY = g.mouseY(); float a = g.partialTicks();
             roundRect(g, getX(), getY(), width, height, 7, isHovered() ? SURFACE_2 : SURFACE);
             g.text(font(), label, getX() + 8, getY() + 7, TEXT, false);
             int sw = 22, sh = 13, sx = getX() + width - sw - 6, sy = getY() + (height - sh) / 2;
@@ -491,7 +497,8 @@ public final class UiKit {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
+            int mouseX = g.mouseX(), mouseY = g.mouseY(); float a = g.partialTicks();
             float v = get.get();
             roundRect(g, getX(), getY(), width, height, 9, isHovered() ? 0x55FFFFFF : 0x38FFFFFF);
             int fill = Math.round(height * v);
@@ -531,10 +538,11 @@ public final class UiKit {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
+            int mouseX = g.mouseX(), mouseY = g.mouseY(); float a = g.partialTicks();
             int ix = getX() + (width - iconSize) / 2;
             int iy = getY() + 1;
-            g.blit(RenderPipelines.GUI_TEXTURED, icon, ix, iy, 0, 0, iconSize, iconSize, 64, 64, 64, 64);
+            g.blit(GuiPipeline.TEXTURED, icon, ix, iy, 0, 0, iconSize, iconSize, 64, 64, 64, 64);
             if (isHovered()) roundRect(g, ix, iy, iconSize, iconSize, iconSize / 4, 0x33000000);
             if (badge > 0) {
                 String count = badge > 99 ? "99+" : Integer.toString(badge);
@@ -683,7 +691,8 @@ public final class UiKit {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
+            int mouseX = g.mouseX(), mouseY = g.mouseY(); float a = g.partialTicks();
             int w = rowWidth();
             g.enableScissor(getX(), getY(), getX() + width, getY() + height);
             int y = getY() - (int) Math.round(scroll);

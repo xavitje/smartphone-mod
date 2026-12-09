@@ -733,7 +733,7 @@ public final class ParkourService {
         title(p, Component.literal(time(ms)).withStyle(ChatFormatting.WHITE, ChatFormatting.BOLD), sub, 50);
         chat(p, Component.translatable("smartphone.parkour.finish.chat", c.display, time(ms)).withStyle(ChatFormatting.GREEN)
                 .append(Component.literal(" ").append(sub)));
-        sound(p, serverRecord ? SoundEvents.UI_TOAST_CHALLENGE_COMPLETE : SoundEvents.PLAYER_LEVELUP, 0.8f, 1.0f);
+        sound(p, serverRecord ? SoundEvents.UI_TOAST_CHALLENGE_COMPLETE.value() : SoundEvents.PLAYER_LEVELUP, 0.8f, 1.0f);
         run.level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, p.getX(), p.getY() + 1, p.getZ(), 40, 0.5, 0.8, 0.5, 0.3);
         if (serverRecord && server != null) {
             Component news = Component.translatable("smartphone.parkour.record_broadcast", p.getName().getString(), c.display, time(ms))

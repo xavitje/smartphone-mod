@@ -93,7 +93,8 @@ public final class WalkMode {
     }
 
     /** Draws the small phone in the bottom-right corner. */
-    public static void render(GuiGraphicsExtractor g, DeltaTracker delta) {
+    public static void render(GuiGraphicsExtractor g) {
+        DeltaTracker delta = g.deltaTracker();
         Minecraft mc = Minecraft.getInstance();
         if (phone == null || mc.gui.screen() != null || mc.gui.hud.isHidden()) return;
         int sw = g.guiWidth(), sh = g.guiHeight();

@@ -5,7 +5,7 @@ import net.minecraft.core.QuartPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.biome.BiomeResolver;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.LegacyRandomSource;
@@ -47,7 +47,7 @@ public final class StructureFinder {
         long seed = state.getLevelSeed();
         int cx0 = x0 >> 4, cz0 = z0 >> 4, cx1 = x1 >> 4, cz1 = z1 >> 4;
         String dim = level.dimension().identifier().toString();
-        BiomeResolver resolver = null;
+        NoiseBiomeResolver resolver = null;
         List<Candidate> out = new ArrayList<>();
         if (CACHE.size() > 200_000) CACHE.clear();
         for (Holder<StructureSet> setHolder : state.possibleStructureSets()) {
@@ -93,7 +93,7 @@ public final class StructureFinder {
      * Which structure of the set this chunk becomes, the way the game picks it: weighted at random (with the same
      * random seed as the game), and if the biome doesn't fit, the next one, until one fits. Null = none fits.
      */
-    private static String pickVariant(ServerLevel level, BiomeResolver resolver, StructureSet set, long seed, ChunkPos cp) {
+    private static String pickVariant(ServerLevel level, NoiseBiomeResolver resolver, StructureSet set, long seed, ChunkPos cp) {
         List<StructureSet.StructureSelectionEntry> options = new ArrayList<>(set.structures());
         if (options.isEmpty()) return null;
         int bx = cp.getMinBlockX() + 8, bz = cp.getMinBlockZ() + 8;
@@ -125,7 +125,7 @@ public final class StructureFinder {
     }
 
     /** The biome check at the structure's height: underground ones deep down, the rest at the surface. */
-    private static boolean fits(ServerLevel level, BiomeResolver resolver, Holder<Structure> structure, int bx, int bz, Integer surface) {
+    private static boolean fits(ServerLevel level, NoiseBiomeResolver resolver, Holder<Structure> structure, int bx, int bz, Integer surface) {
         String id = id(structure);
         int y;
         if (id.endsWith("ancient_city")) y = -27;
@@ -133,7 +133,7 @@ public final class StructureFinder {
         else if (level.dimensionType().hasCeiling() || level.dimension() == Level.END) y = 64;
         else {
             try {
-                y = level.getChunkSource().getGenerator().getBaseHeight(bx, bz, Heightmap.Types.WORLD_SURFACE_WG, level,
+                y = level.getChunkSource().getGenerator().getFirstFreeHeight(bx, bz, Heightmap.Types.WORLD_SURFACE_WG, level,
                         level.getChunkSource().randomState()) - 1;
             } catch (RuntimeException e) {
                 y = level.getSeaLevel();

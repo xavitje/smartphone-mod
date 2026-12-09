@@ -12,7 +12,7 @@ import nl.smartphonemod.registry.ModSounds;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.layouts.LinearLayout;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -131,7 +131,7 @@ public class SettingsApp extends PhoneApp {
                 Component.translatable("smartphone.ringtone." + tone), null, null, 0, () -> {
                     cfg.ringtoneName = tone;
                     ClientConfig.save();
-                    mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(ModSounds.ringtone(tone), 1.0f, 0.9f));
+                    mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(ModSounds.ringtone(tone)), 1.0f, 0.9f));
                     phone.refresh();
                 });
     }
@@ -217,7 +217,7 @@ public class SettingsApp extends PhoneApp {
                     int px = x + i * (c + 4);
                     boolean sel = names[i].equals(ClientConfig.get().wallpaper);
                     if (sel) UiKit.roundRect(g, px - 1, y - 1, c + 2, ch + 2, 6, UiKit.BLUE);
-                    g.blit(RenderPipelines.GUI_TEXTURED, SmartphoneMod.id("textures/gui/wallpaper/" + names[i] + ".png"),
+                    g.blit(GuiPipeline.TEXTURED, SmartphoneMod.id("textures/gui/wallpaper/" + names[i] + ".png"),
                             px + (sel ? 1 : 0), y + (sel ? 1 : 0), 0, 0, c - (sel ? 2 : 0), ch - (sel ? 2 : 0), 180, 380, 180, 380);
                     UiKit.cornerMask(g, px + (sel ? 1 : 0), y + (sel ? 1 : 0), c - (sel ? 2 : 0), ch - (sel ? 2 : 0), 5, sel ? UiKit.BLUE : UiKit.BG);
                 }

@@ -8,7 +8,7 @@ import nl.smartphonemod.client.ui.UiKit;
 import nl.smartphonemod.network.C2S;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.layouts.LinearLayout;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 
 /** Plays a video: tap to pause, a progress bar, share (own videos), save as MP4 and delete. */
@@ -50,7 +50,7 @@ public class VideoPlayerApp extends PhoneApp {
             }
             float pos = position(v);
             v.show((int) (pos * v.fps));
-            g.blit(RenderPipelines.GUI_TEXTURED, v.texture(), x, y, 0, 0, cw, vh, v.width, v.height, v.width, v.height);
+            g.blit(GuiPipeline.TEXTURED, v.texture(), x, y, 0, 0, cw, vh, v.width, v.height, v.width, v.height);
             UiKit.cornerMask(g, x, y, cw, vh, 8, UiKit.BG);
             if (!playing || hov) {
                 UiKit.circle(g, x + cw / 2, y + vh / 2, 10, 0x99000000);

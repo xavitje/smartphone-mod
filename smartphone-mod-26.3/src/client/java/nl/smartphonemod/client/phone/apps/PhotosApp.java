@@ -9,7 +9,7 @@ import nl.smartphonemod.network.C2S;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.layouts.LinearLayout;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -97,7 +97,7 @@ public class PhotosApp extends PhoneApp {
                         g.fill(px, y, px + c, y + c, UiKit.SURFACE_2);
                     } else {
                         int side = Math.min(p.width(), p.height());
-                        g.blit(RenderPipelines.GUI_TEXTURED, p.texture(), px, y, (p.width() - side) / 2f, (p.height() - side) / 2f,
+                        g.blit(GuiPipeline.TEXTURED, p.texture(), px, y, (p.width() - side) / 2f, (p.height() - side) / 2f,
                                 c, c, side, side, p.width(), p.height());
                     }
                     if (hovered && mx >= px - x && mx < px - x + c) g.fill(px, y, px + c, y + c, 0x33FFFFFF);
@@ -142,7 +142,7 @@ public class PhotosApp extends PhoneApp {
                     if (t == null) g.fill(px, y, px + c, y + c, UiKit.SURFACE_2);
                     else {
                         int side = Math.min(t.width(), t.height());
-                        g.blit(RenderPipelines.GUI_TEXTURED, t.texture(), px, y, (t.width() - side) / 2f, (t.height() - side) / 2f,
+                        g.blit(GuiPipeline.TEXTURED, t.texture(), px, y, (t.width() - side) / 2f, (t.height() - side) / 2f,
                                 c, c, side, side, t.width(), t.height());
                     }
                     UiKit.circle(g, px + c / 2, y + c / 2, 7, 0x99000000);

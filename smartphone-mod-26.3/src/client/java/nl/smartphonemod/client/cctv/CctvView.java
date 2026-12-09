@@ -58,7 +58,7 @@ public final class CctvView {
     }
 
     public static void zoom(float z) {
-        zoom = Mth.clamp(z, 1f, 6f);
+        zoom = Math.clamp(z, 1f, 6f);
     }
 
     public static float fovFactor() {

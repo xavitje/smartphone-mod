@@ -109,7 +109,7 @@ public class SmartSwitchBlockEntity extends BlockEntity {
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+    public CompoundTag getUpdateTag(net.minecraft.core.HolderGetter.Provider registries) {
         return saveCustomOnly(registries);
     }
 

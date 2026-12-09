@@ -5,7 +5,7 @@ import nl.smartphonemod.SmartphoneMod;
 import nl.smartphonemod.network.C2S;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import nl.smartphonemod.client.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
 import javax.imageio.ImageIO;
@@ -66,7 +66,7 @@ public final class VideoCache {
                 if (img == null) return;
                 if (dynamic == null) {
                     dynamic = new DynamicTexture(() -> "Phone video " + id, new NativeImage(width, height, false));
-                    Minecraft.getInstance().getTextureManager().register(texture, dynamic);
+                    dynamic.register(texture);
                 }
                 NativeImage px = dynamic.getPixels();
                 if (px == null) return;
@@ -81,7 +81,7 @@ public final class VideoCache {
         }
 
         void release() {
-            if (dynamic != null) Minecraft.getInstance().getTextureManager().release(texture);
+            if (dynamic != null) DynamicTexture.release(texture);
             dynamic = null;
         }
     }
@@ -131,11 +131,11 @@ public final class VideoCache {
                 for (int y = 0; y < img.getHeight(); y++)
                     for (int x = 0; x < img.getWidth(); x++) ni.setPixel(x, y, 0xFF000000 | img.getRGB(x, y));
                 Identifier tex = SmartphoneMod.id("dynamic/video_thumb_" + id);
-                Minecraft.getInstance().getTextureManager().register(tex, new DynamicTexture(() -> "Video thumb " + id, ni));
+                (new DynamicTexture(() -> "Video thumb " + id, ni)).register(tex);
                 THUMBS.put(id, new Thumb(tex, img.getWidth(), img.getHeight()));
                 while (THUMBS.size() > MAX_THUMBS) {
                     var e = THUMBS.entrySet().iterator().next();
-                    Minecraft.getInstance().getTextureManager().release(e.getValue().texture());
+                    DynamicTexture.release(e.getValue().texture());
                     THUMBS.remove(e.getKey());
                 }
                 return;
@@ -174,7 +174,7 @@ public final class VideoCache {
     public static void clear() {
         for (Video v : VIDEOS.values()) v.release();
         VIDEOS.clear();
-        for (Thumb t : THUMBS.values()) Minecraft.getInstance().getTextureManager().release(t.texture());
+        for (Thumb t : THUMBS.values()) DynamicTexture.release(t.texture());
         THUMBS.clear();
         ASKED.clear();
     }

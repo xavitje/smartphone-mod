@@ -83,7 +83,8 @@ public final class PhoneWorld {
         flashAt = System.currentTimeMillis();
     }
 
-    public static void render(GuiGraphicsExtractor g, DeltaTracker delta) {
+    public static void render(GuiGraphicsExtractor g) {
+        DeltaTracker delta = g.deltaTracker();
         long age = System.currentTimeMillis() - flashAt;
         if (age > 400 || flashStrength <= 0) return;
         int a = (int) (235 * flashStrength * (1 - age / 400f));

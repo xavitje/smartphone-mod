@@ -222,7 +222,7 @@ public final class CctvReplay {
 
     public static void seek(float tick) {
         if (rec == null) return;
-        playhead = Mth.clamp(tick, 0, rec.lastTick());
+        playhead = Math.clamp(tick, 0, rec.lastTick());
         apply(true);
     }
 
@@ -273,7 +273,7 @@ public final class CctvReplay {
         int i = frameIndex(playhead);
         Frame a = rec.frames().get(i);
         Frame b = i + 1 < rec.frames().size() ? rec.frames().get(i + 1) : a;
-        float t = b.tick() == a.tick() ? 0 : Mth.clamp((playhead - a.tick()) / (b.tick() - a.tick()), 0, 1);
+        float t = b.tick() == a.tick() ? 0 : Math.clamp((playhead - a.tick()) / (b.tick() - a.tick()), 0, 1);
         boolean newFrame = i != lastFrameIndex;
         VISIBLE.clear();
         for (Sample s : a.entities().values()) {

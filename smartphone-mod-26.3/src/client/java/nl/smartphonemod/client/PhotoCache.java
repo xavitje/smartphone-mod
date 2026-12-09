@@ -5,7 +5,7 @@ import nl.smartphonemod.SmartphoneMod;
 import nl.smartphonemod.network.C2S;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import nl.smartphonemod.client.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
 import javax.imageio.ImageIO;
@@ -53,12 +53,12 @@ public final class PhotoCache {
                 for (int x = 0; x < w; x++)
                     ni.setPixel(x, y, 0xFF000000 | img.getRGB(x, y));
             Identifier tex = SmartphoneMod.id("dynamic/photo_" + id);
-            Minecraft.getInstance().getTextureManager().register(tex, new DynamicTexture(() -> "Phone photo " + id, ni));
+            (new DynamicTexture(() -> "Phone photo " + id, ni)).register(tex);
             CACHE.put(id, new Photo(tex, w, h));
             REQUESTED.remove(id);
             while (CACHE.size() > MAX) {
                 var eldest = CACHE.entrySet().iterator().next();
-                Minecraft.getInstance().getTextureManager().release(eldest.getValue().texture());
+                DynamicTexture.release(eldest.getValue().texture());
                 CACHE.remove(eldest.getKey());
             }
         } catch (Exception e) {
@@ -67,7 +67,7 @@ public final class PhotoCache {
     }
 
     public static void clear() {
-        for (Photo p : CACHE.values()) Minecraft.getInstance().getTextureManager().release(p.texture());
+        for (Photo p : CACHE.values()) DynamicTexture.release(p.texture());
         CACHE.clear();
         REQUESTED.clear();
         REQUEST_TIME.clear();

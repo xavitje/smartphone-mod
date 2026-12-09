@@ -148,8 +148,9 @@ public class StorageScreen extends AbstractContainerScreen<StorageMenu> {
     // ------------------------------------------------------------------ drawing
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
-        super.extractBackground(g, mouseX, mouseY, a);
+    public void extractBackground(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float a = g.partialTicks();
+        super.extractBackground(g);
         rebuildIfNeeded();
         int x0 = leftPos, y0 = topPos, x1 = leftPos + imageWidth, y1 = topPos + imageHeight;
         g.fill(x0, y0, x1, y1, 0xFF000000);
@@ -220,8 +221,9 @@ public class StorageScreen extends AbstractContainerScreen<StorageMenu> {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
-        super.extractRenderState(g, mouseX, mouseY, a);
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float a = g.partialTicks();
+        super.extractRenderState(g);
         int gx = leftPos + GX, gy = topPos + GY;
         int hovered = cellAt(mouseX, mouseY);
         if (hovered >= -1) {
@@ -235,7 +237,7 @@ public class StorageScreen extends AbstractContainerScreen<StorageMenu> {
         }
         if (hovered >= 0 && menu.getCarried().isEmpty()) {
             S2C.StorageEntry e = visible.get(hovered);
-            List<Component> lines = new ArrayList<>(getTooltipFromContainerItem(e.item()));
+            List<Component> lines = new ArrayList<>(getTooltipFromItem(minecraft, e.item()));
             lines.add(Component.translatable("smartphone.storage.tip.count", fmt(e.count())).withStyle(net.minecraft.ChatFormatting.GOLD));
             lines.add(Component.translatable("smartphone.storage.tip.click").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
             g.setTooltipForNextFrame(font, lines, e.item().getTooltipImage(), mouseX, mouseY);
@@ -243,7 +245,8 @@ public class StorageScreen extends AbstractContainerScreen<StorageMenu> {
     }
 
     @Override
-    protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+    protected void extractLabels(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY();
         g.text(font, title, titleLabelX, titleLabelY, TEXT, false);
         if (menu.remote()) {
             Component r = Component.translatable("smartphone.storage.remote");
@@ -290,7 +293,7 @@ public class StorageScreen extends AbstractContainerScreen<StorageMenu> {
     // ------------------------------------------------------------------ input
 
     private void click() {
-        minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.6f, 0.25f));
+        minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.6f, 0.25f));
     }
 
     /** Minecraft 26 numbers mouse buttons from 1 (left), 2 (middle), 3 (right). */

@@ -70,9 +70,9 @@ public final class CallAvatar {
         float diff = Mth.wrapDegrees(yaw - s[0]);
         if (Math.abs(diff) > 120) s[0] = yaw; // first frame or a big jump
         s[0] += Mth.wrapDegrees(yaw - s[0]) * 0.06f;
-        float headYaw = Mth.clamp(Mth.wrapDegrees(yaw - s[0]) * 0.8f, -40, 40);
+        float headYaw = Math.clamp(Mth.wrapDegrees(yaw - s[0]) * 0.8f, -40, 40);
         s[1] += (headYaw - s[1]) * 0.25f;
-        s[2] += (Mth.clamp(pitch * 0.6f, -35, 35) - s[2]) * 0.25f;
+        s[2] += (Math.clamp(pitch * 0.6f, -35, 35) - s[2]) * 0.25f;
         return new float[]{s[1], s[2]};
     }
 

@@ -16,7 +16,7 @@ import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -147,8 +147,10 @@ public class PhoneScreen extends Screen {
 
     /** Draws the phone without dimming the world and without mouse hover (the small phone in walk mode). */
     public void extractMini(GuiGraphicsExtractor g, float a) {
-        extractBackground(g, -1000, -1000, a);
-        extractRenderState(g, -1000, -1000, a);
+        g.extractWithoutMouse(() -> {
+            extractBackground(g);
+            extractRenderState(g);
+        });
     }
 
     public int appX() {
@@ -297,7 +299,7 @@ public class PhoneScreen extends Screen {
     // ------------------------------------------------------------------ rendering
 
     private static float easeOut(float t) {
-        t = Mth.clamp(t, 0, 1);
+        t = Math.clamp(t, 0, 1);
         return 1 - (1 - t) * (1 - t) * (1 - t);
     }
 
@@ -341,7 +343,8 @@ public class PhoneScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+    public void extractBackground(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float a = g.partialTicks();
         PhoneApp app = current();
         boolean glass = app != null && app.transparent();
         if (!glass && !minimized) extractTransparentBackground(g);
@@ -365,7 +368,7 @@ public class PhoneScreen extends Screen {
 
         if (app != null && app.wallpaper()) {
             Identifier wp = SmartphoneMod.id("textures/gui/wallpaper/" + ClientConfig.get().wallpaper + ".png");
-            g.blit(RenderPipelines.GUI_TEXTURED, wp, screenX, screenY, 0, 0, screenW, screenH, 180, 380, 180, 380);
+            g.blit(GuiPipeline.TEXTURED, wp, screenX, screenY, 0, 0, screenW, screenH, 180, 380, 180, 380);
         } else {
             g.fill(screenX, screenY, screenX + screenW, screenY + screenH, UiKit.BG);
         }
@@ -386,7 +389,8 @@ public class PhoneScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float a = g.partialTicks();
         float ox = shakeX(), oy = openOffsetY();
         boolean anim = animating();
         int mx = anim ? -1000 : mouseX, my = anim ? -1000 : mouseY;
@@ -396,7 +400,7 @@ public class PhoneScreen extends Screen {
         g.pose().translate(ox + navOffsetX(), oy);
         g.enableScissor(screenX, screenY + 14, screenX + screenW, screenY + screenH - 8);
         if (current() != null) current().underlay(g, mx, my);
-        super.extractRenderState(g, mx, my, a);
+        if (anim) g.extractWithoutMouse(() -> super.extractRenderState(g)); else super.extractRenderState(g); // hide hover while sliding
         if (current() != null) current().overlay(g, mx, my);
         g.disableScissor();
         g.pose().popMatrix();
@@ -476,7 +480,7 @@ public class PhoneScreen extends Screen {
         int bw = screenW - 8, bh = bannerHeight();
         int bx = screenX + 4, by = screenY + 3 + (int) ((t - 1) * (bh + 6));
         UiKit.roundRect(g, bx, by, bw, bh, 9, UiKit.withAlpha(UiKit.SURFACE_2, 0xF2));
-        g.blit(RenderPipelines.GUI_TEXTURED, Notifications.icon(banner.app()), bx + 5, by + 6, 0, 0, 18, 18, 64, 64, 64, 64);
+        g.blit(GuiPipeline.TEXTURED, Notifications.icon(banner.app()), bx + 5, by + 6, 0, 0, 18, 18, 64, 64, 64, 64);
         g.text(font, UiKit.ellipsize(banner.title().getString(), bw - 34), bx + 28, by + 5, UiKit.TEXT, false);
         g.text(font, UiKit.ellipsize(banner.body().getString(), bw - 34), bx + 28, by + 16, UiKit.TEXT_2, false);
     }

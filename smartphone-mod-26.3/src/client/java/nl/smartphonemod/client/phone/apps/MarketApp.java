@@ -168,7 +168,8 @@ public class MarketApp extends PhoneApp {
         }
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
+            int mouseX = g.mouseX(), mouseY = g.mouseY(); float a = g.partialTicks();
             if (mc.player == null) return;
             int hover = isHovered() ? slotAt(mouseX, mouseY) : -1;
             for (int row = 0; row < 4; row++) {

@@ -10,7 +10,7 @@ import nl.smartphonemod.network.S2C;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.layouts.LinearLayout;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
@@ -112,8 +112,8 @@ public class BlockgramApp extends PhoneApp {
         Identifier skin = info.getSkin().body().texturePath();
         int inset = Math.max(1, size / 7); // a square face inside the round ring
         int s = size - 2 * inset;
-        g.blit(RenderPipelines.GUI_TEXTURED, skin, x + inset, y + inset, 8, 8, s, s, 8, 8, 64, 64);
-        g.blit(RenderPipelines.GUI_TEXTURED, skin, x + inset, y + inset, 40, 8, s, s, 8, 8, 64, 64);
+        g.blit(GuiPipeline.TEXTURED, skin, x + inset, y + inset, 8, 8, s, s, 8, 8, 64, 64);
+        g.blit(GuiPipeline.TEXTURED, skin, x + inset, y + inset, 40, 8, s, s, 8, 8, 64, 64);
     }
 
     static void heart(GuiGraphicsExtractor g, int x, int y, boolean filled, int color) {
@@ -516,7 +516,7 @@ public class BlockgramApp extends PhoneApp {
                 if (p == null) g.fill(px, y, px + side, y + side, UiKit.SURFACE_2);
                 else {
                     int s = Math.min(p.width(), p.height());
-                    g.blit(RenderPipelines.GUI_TEXTURED, p.texture(), px, y, (p.width() - s) / 2f, (p.height() - s) / 2f, side, side, s, s, p.width(), p.height());
+                    g.blit(GuiPipeline.TEXTURED, p.texture(), px, y, (p.width() - s) / 2f, (p.height() - s) / 2f, side, side, s, s, p.width(), p.height());
                 }
                 if (hovered && my >= 0 && mx >= px - x && mx < px - x + side) g.fill(px, y, px + side, y + side, 0x33FFFFFF);
             }
@@ -572,7 +572,7 @@ public class BlockgramApp extends PhoneApp {
             if (p == null) g.fill(x, iy, x + width, iy + width, UiKit.SURFACE_2);
             else {
                 int s = Math.min(p.width(), p.height());
-                g.blit(RenderPipelines.GUI_TEXTURED, p.texture(), x, iy, (p.width() - s) / 2f, (p.height() - s) / 2f, width, width, s, s, p.width(), p.height());
+                g.blit(GuiPipeline.TEXTURED, p.texture(), x, iy, (p.width() - s) / 2f, (p.height() - s) / 2f, width, width, s, s, p.width(), p.height());
             }
             long since = System.currentTimeMillis() - heartTime;
             if (heartPost == e.id() && since < 700) { // the big heart after a double tap
@@ -792,7 +792,7 @@ public class BlockgramApp extends PhoneApp {
                     return;
                 }
                 int s = Math.min(p.width(), p.height());
-                g.blit(RenderPipelines.GUI_TEXTURED, p.texture(), px, y, (p.width() - s) / 2f, (p.height() - s) / 2f, side, side, s, s, p.width(), p.height());
+                g.blit(GuiPipeline.TEXTURED, p.texture(), px, y, (p.width() - s) / 2f, (p.height() - s) / 2f, side, side, s, s, p.width(), p.height());
             }));
             col.addChild(field("caption", w, Component.translatable("smartphone.gram.caption_hint"), 200, this::post), s -> s.paddingTop(4));
             col.addChild(new UiKit.Button(w, 18, Component.translatable("smartphone.gram.share"), UiKit.Style.FILLED, PINK, this::post));

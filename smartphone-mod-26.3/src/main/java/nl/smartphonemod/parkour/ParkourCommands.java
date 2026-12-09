@@ -1,8 +1,8 @@
 package nl.smartphonemod.parkour;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -10,7 +10,7 @@ import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -30,9 +30,9 @@ public final class ParkourCommands {
     private ParkourCommands() {}
 
     private static final SuggestionProvider<CommandSourceStack> COURSES =
-            (ctx, b) -> SharedSuggestionProvider.suggest(ParkourService.courses().keySet(), b);
+            net.minecraft.commands.suggestions.SuggestionProviders.serverOnly((server, ctx, b) -> SuggestionContext.suggest(ParkourService.courses().keySet(), b));
     private static final SuggestionProvider<CommandSourceStack> PLAYERS =
-            (ctx, b) -> SharedSuggestionProvider.suggest(ctx.getSource().getServer().getPlayerNames(), b);
+            net.minecraft.commands.suggestions.SuggestionProviders.serverOnly((server, ctx, b) -> SuggestionContext.suggest(server.getPlayerNames(), b));
 
     private static void ok(CommandSourceStack src, Component msg) {
         src.sendSuccess(() -> msg.copy().withStyle(ChatFormatting.GREEN), false);
@@ -44,7 +44,7 @@ public final class ParkourCommands {
     }
 
     private static Course need(CommandContext<CommandSourceStack> ctx) {
-        String name = StringArgumentType.getString(ctx, "course");
+        String name = StringArgument.getString(ctx, "course");
         Course c = ParkourService.course(name);
         if (c == null) ctx.getSource().sendFailure(Component.translatable("smartphone.parkour.unknown", name));
         return c;
@@ -56,11 +56,11 @@ public final class ParkourCommands {
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> build(String name) {
-        java.util.function.Predicate<CommandSourceStack> admin = Commands.hasPermission(Commands.LEVEL_GAMEMASTERS);
+        net.minecraft.server.permissions.PermissionProviderCheck<CommandSourceStack> admin = Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS);
         return Commands.literal(name)
                 .executes(ctx -> help(ctx.getSource()))
                 .then(Commands.literal("list").executes(ctx -> list(ctx.getSource())))
-                .then(Commands.literal("top").then(Commands.argument("course", StringArgumentType.word()).suggests(COURSES)
+                .then(Commands.literal("top").then(Commands.argument("course", StringArgument.word()).suggests(COURSES)
                         .executes(ParkourCommands::top)))
                 .then(Commands.literal("leave").executes(ctx -> {
                     ParkourService.leave(ctx.getSource().getPlayerOrException());
@@ -70,15 +70,15 @@ public final class ParkourCommands {
                     ParkourService.reset(ctx.getSource().getPlayerOrException());
                     return 1;
                 }))
-                .then(Commands.literal("race").then(Commands.argument("course", StringArgumentType.word()).suggests(COURSES)
+                .then(Commands.literal("race").then(Commands.argument("course", StringArgument.word()).suggests(COURSES)
                         .executes(ctx -> {
-                            ParkourService.openRace(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "course"));
+                            ParkourService.openRace(ctx.getSource().getPlayerOrException(), StringArgument.getString(ctx, "course"));
                             return 1;
                         })
-                        .then(Commands.argument("player", StringArgumentType.word()).suggests(PLAYERS).executes(ctx -> {
+                        .then(Commands.argument("player", StringArgument.word()).suggests(PLAYERS).executes(ctx -> {
                             ServerPlayer target = ctx.getSource().getServer().getPlayerList()
-                                    .getPlayerByName(StringArgumentType.getString(ctx, "player"));
-                            ParkourService.invite(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "course"), target);
+                                    .getPlayerByName(StringArgument.getString(ctx, "player"));
+                            ParkourService.invite(ctx.getSource().getPlayerOrException(), StringArgument.getString(ctx, "course"), target);
                             return 1;
                         }))))
                 .then(Commands.literal("accept").executes(ctx -> {
@@ -90,9 +90,9 @@ public final class ParkourCommands {
                     return 1;
                 }))
                 // ---- admin
-                .then(Commands.literal("create").requires(admin).then(Commands.argument("course", StringArgumentType.word())
+                .then(Commands.literal("create").requires(admin).then(Commands.argument("course", StringArgument.word())
                         .executes(ParkourCommands::create)))
-                .then(Commands.literal("delete").requires(admin).then(Commands.argument("course", StringArgumentType.word()).suggests(COURSES)
+                .then(Commands.literal("delete").requires(admin).then(Commands.argument("course", StringArgument.word()).suggests(COURSES)
                         .executes(ctx -> {
                             Course c = need(ctx);
                             if (c == null) return 0;
@@ -103,21 +103,21 @@ public final class ParkourCommands {
                 .then(Commands.literal("setstart").requires(admin).then(courseArg(ctx -> marker(ctx, "start"))))
                 .then(Commands.literal("addcheckpoint").requires(admin).then(courseArg(ctx -> marker(ctx, "checkpoint"))))
                 .then(Commands.literal("setfinish").requires(admin).then(courseArg(ctx -> marker(ctx, "finish"))))
-                .then(Commands.literal("removecheckpoint").requires(admin).then(Commands.argument("course", StringArgumentType.word())
+                .then(Commands.literal("removecheckpoint").requires(admin).then(Commands.argument("course", StringArgument.word())
                         .suggests(COURSES)
                         .executes(ctx -> removeCheckpoint(ctx, -1))
-                        .then(Commands.argument("number", IntegerArgumentType.integer(1))
-                                .executes(ctx -> removeCheckpoint(ctx, IntegerArgumentType.getInteger(ctx, "number") - 1)))))
-                .then(Commands.literal("setreset").requires(admin).then(Commands.argument("course", StringArgumentType.word()).suggests(COURSES)
+                        .then(Commands.argument("number", IntegerArgument.integer(1))
+                                .executes(ctx -> removeCheckpoint(ctx, IntegerArgument.getInteger(ctx, "number") - 1)))))
+                .then(Commands.literal("setreset").requires(admin).then(Commands.argument("course", StringArgument.word()).suggests(COURSES)
                         .then(Commands.literal("auto").executes(ctx -> setReset(ctx, null)))
                         .then(Commands.literal("here").executes(ctx -> setReset(ctx, (Integer)
                                 (int) Math.floor(ctx.getSource().getPosition().y))))
-                        .then(Commands.argument("y", IntegerArgumentType.integer(-2048, 4096))
-                                .executes(ctx -> setReset(ctx, Integer.valueOf(IntegerArgumentType.getInteger(ctx, "y")))))))
-                .then(Commands.literal("water").requires(admin).then(Commands.argument("course", StringArgumentType.word()).suggests(COURSES)
+                        .then(Commands.argument("y", IntegerArgument.integer(-2048, 4096))
+                                .executes(ctx -> setReset(ctx, Integer.valueOf(IntegerArgument.getInteger(ctx, "y")))))))
+                .then(Commands.literal("water").requires(admin).then(Commands.argument("course", StringArgument.word()).suggests(COURSES)
                         .then(Commands.literal("on").executes(ctx -> water(ctx, true)))
                         .then(Commands.literal("off").executes(ctx -> water(ctx, false)))))
-                .then(Commands.literal("hologram").requires(admin).then(Commands.argument("course", StringArgumentType.word()).suggests(COURSES)
+                .then(Commands.literal("hologram").requires(admin).then(Commands.argument("course", StringArgument.word()).suggests(COURSES)
                         .executes(ctx -> {
                             Course c = need(ctx);
                             if (c == null) return 0;
@@ -133,27 +133,27 @@ public final class ParkourCommands {
                             ok(ctx.getSource(), Component.translatable("smartphone.parkour.admin.hologram_removed"));
                             return 1;
                         }))))
-                .then(Commands.literal("reward").requires(admin).then(Commands.argument("course", StringArgumentType.word()).suggests(COURSES)
+                .then(Commands.literal("reward").requires(admin).then(Commands.argument("course", StringArgument.word()).suggests(COURSES)
                         .executes(ParkourCommands::rewardShow)
                         .then(Commands.literal("additem").executes(ParkourCommands::rewardAddItem))
-                        .then(Commands.literal("money").then(Commands.argument("amount", com.mojang.brigadier.arguments.LongArgumentType.longArg(0, 1_000_000_000L))
-                                .executes(ctx -> rewardMoney(ctx, com.mojang.brigadier.arguments.LongArgumentType.getLong(ctx, "amount")))))
+                        .then(Commands.literal("money").then(Commands.argument("amount", net.minecraft.commands.arguments.LongArgument.longArg(0, 1_000_000_000L))
+                                .executes(ctx -> rewardMoney(ctx, net.minecraft.commands.arguments.LongArgument.getLong(ctx, "amount")))))
                         .then(Commands.literal("clear").executes(ParkourCommands::rewardClear))
                         .then(Commands.literal("resetclaims").executes(ctx -> rewardResetClaims(ctx, null))
-                                .then(Commands.argument("player", StringArgumentType.word()).suggests(PLAYERS)
-                                        .executes(ctx -> rewardResetClaims(ctx, StringArgumentType.getString(ctx, "player")))))))
-                .then(Commands.literal("protect").requires(admin).then(Commands.argument("course", StringArgumentType.word()).suggests(COURSES)
+                                .then(Commands.argument("player", StringArgument.word()).suggests(PLAYERS)
+                                        .executes(ctx -> rewardResetClaims(ctx, StringArgument.getString(ctx, "player")))))))
+                .then(Commands.literal("protect").requires(admin).then(Commands.argument("course", StringArgument.word()).suggests(COURSES)
                         .then(Commands.literal("auto").executes(ctx -> protectAuto(ctx, 4))
-                                .then(Commands.argument("margin", IntegerArgumentType.integer(0, 64))
-                                        .executes(ctx -> protectAuto(ctx, IntegerArgumentType.getInteger(ctx, "margin")))))
+                                .then(Commands.argument("margin", IntegerArgument.integer(0, 64))
+                                        .executes(ctx -> protectAuto(ctx, IntegerArgument.getInteger(ctx, "margin")))))
                         .then(Commands.literal("pos1").executes(ctx -> protectCorner(ctx, true)))
                         .then(Commands.literal("pos2").executes(ctx -> protectCorner(ctx, false)))
                         .then(Commands.literal("off").executes(ParkourCommands::protectOff))))
                 .then(Commands.literal("info").requires(admin).then(courseArg(ParkourCommands::info)))
-                .then(Commands.literal("resettimes").requires(admin).then(Commands.argument("course", StringArgumentType.word()).suggests(COURSES)
+                .then(Commands.literal("resettimes").requires(admin).then(Commands.argument("course", StringArgument.word()).suggests(COURSES)
                         .executes(ctx -> resetTimes(ctx, null))
-                        .then(Commands.argument("player", StringArgumentType.word()).suggests(PLAYERS)
-                                .executes(ctx -> resetTimes(ctx, StringArgumentType.getString(ctx, "player"))))));
+                        .then(Commands.argument("player", StringArgument.word()).suggests(PLAYERS)
+                                .executes(ctx -> resetTimes(ctx, StringArgument.getString(ctx, "player"))))));
     }
 
     private interface Exec {
@@ -161,7 +161,7 @@ public final class ParkourCommands {
     }
 
     private static com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, String> courseArg(Exec exec) {
-        return Commands.argument("course", StringArgumentType.word()).suggests(COURSES).executes(exec::run);
+        return Commands.argument("course", StringArgument.word()).suggests(COURSES).executes(exec::run);
     }
 
     private static int help(CommandSourceStack src) {
@@ -193,7 +193,7 @@ public final class ParkourCommands {
     }
 
     private static int create(CommandContext<CommandSourceStack> ctx) {
-        String raw = StringArgumentType.getString(ctx, "course");
+        String raw = StringArgument.getString(ctx, "course");
         String id = raw.toLowerCase(Locale.ROOT);
         if (!id.matches("[a-z0-9_\\-]{1,24}")) return fail(ctx.getSource(), Component.translatable("smartphone.parkour.admin.bad_name"));
         if (ParkourService.course(id) != null) return fail(ctx.getSource(), Component.translatable("smartphone.parkour.admin.exists", id));

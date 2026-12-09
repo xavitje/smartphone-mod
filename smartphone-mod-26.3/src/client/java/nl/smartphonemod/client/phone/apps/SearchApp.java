@@ -10,7 +10,7 @@ import nl.smartphonemod.network.Conv;
 import nl.smartphonemod.network.S2C;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.layouts.LinearLayout;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -75,7 +75,7 @@ public class SearchApp extends PhoneApp {
                 if (!matches(name, q) && !matches(id, q)) continue;
                 Runnable open = () -> phone.replace(HomeApp.create(id));
                 results.add(open);
-                apps.add(new UiKit.ListRow((g, x, y, size) -> g.blit(RenderPipelines.GUI_TEXTURED,
+                apps.add(new UiKit.ListRow((g, x, y, size) -> g.blit(GuiPipeline.TEXTURED,
                         SmartphoneMod.id("textures/gui/app/" + id + ".png"), x, y, 0, 0, size, size, 64, 64, 64, 64),
                         Component.literal(name), Component.translatable("smartphone.search.app"), Component.literal("›"), UiKit.TEXT_3, open));
             }

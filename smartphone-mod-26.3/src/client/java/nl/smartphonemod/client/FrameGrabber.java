@@ -10,7 +10,8 @@ import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import nl.smartphonemod.SmartphoneMod;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.RenderPassLayouts;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 
 import java.nio.ByteOrder;
 import java.util.ArrayList;
@@ -55,9 +56,9 @@ public final class FrameGrabber implements AutoCloseable {
             var device = RenderSystem.getDevice();
             GpuTextureView from = source.getColorTextureView();
             for (GpuTextureView to : views) {
-                try (RenderPass pass = device.createCommandEncoder().createRenderPass(() -> name + " scale", to, Optional.empty())) {
+                try (RenderPass pass = device.createCommandEncoder().createRenderPass(() -> name + " scale", RenderPassLayouts.COLOR_ONLY, to)) {
                     RenderSystem.bindDefaultUniforms(pass);
-                    pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.TRACY_BLIT));
+                    pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.TRACY_BLIT, pass.activeSubpass()));
                     pass.setUniform("InSampler", from, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
                     pass.draw(3, 1, 0, 0);
                 }
@@ -65,7 +66,8 @@ public final class FrameGrabber implements AutoCloseable {
             }
             int fw = w, fh = h;
             GpuBuffer buf = buffer;
-            device.createCommandEncoder().copyTextureToBuffer(textures.get(textures.size() - 1), buf, 0L, () -> {
+            device.createCommandEncoder().copyTextureToBuffer(textures.get(textures.size() - 1), buf, 0L, 0);
+            RenderSystem.queueFencedTask(() -> { // 26.4: the read-back runs once the copy's fence passes
                 try {
                     int[] raw = new int[fw * fh];
                     try (GpuBufferSlice.MappedView view = buf.map(true, false)) {
@@ -85,7 +87,7 @@ public final class FrameGrabber implements AutoCloseable {
                     busy = false;
                     SmartphoneMod.LOGGER.warn("{}: could not read the frame", name, e);
                 }
-            }, 0);
+            });
             return true;
         } catch (Exception e) {
             busy = false;

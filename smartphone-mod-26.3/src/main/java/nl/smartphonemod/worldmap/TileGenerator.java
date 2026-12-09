@@ -5,7 +5,7 @@ import net.minecraft.core.QuartPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.BiomeResolver;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.RandomState;
 
@@ -31,7 +31,7 @@ public final class TileGenerator {
     public static Tile generate(ServerLevel level, int zoom, int tx, int tz, boolean withHeights) {
         var generator = level.getChunkSource().getGenerator();
         RandomState random = level.getChunkSource().randomState();
-        BiomeResolver resolver = generator.getBiomeSource().createCachingResolver(random);
+        NoiseBiomeResolver resolver = generator.getBiomeSource().createCachingResolver(random);
         int bpp = Tile.blocksPerPixel(zoom), span = Tile.span(zoom);
         int x0 = tx * span, z0 = tz * span;
         int minY = level.getMinY(), maxY = level.getMaxY();
@@ -49,7 +49,7 @@ public final class TileGenerator {
                 if (!fixed) {
                     int bx = x0 + gx * step * bpp, bz = z0 + gz * step * bpp;
                     try {
-                        h = generator.getBaseHeight(bx, bz, Heightmap.Types.OCEAN_FLOOR_WG, level, random);
+                        h = generator.getFirstFreeHeight(bx, bz, Heightmap.Types.OCEAN_FLOOR_WG, level, random);
                     } catch (RuntimeException e) {
                         h = fixedY;
                     }

@@ -11,7 +11,7 @@ import nl.smartphonemod.network.S2C;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.layouts.LinearLayout;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
@@ -341,7 +341,7 @@ public class ChatApp extends PhoneApp {
                     int px = m.mine() ? x + width - pw : x;
                     PhotoCache.Photo p = PhotoCache.get(m.photoId());
                     if (p != null) {
-                        g.blit(RenderPipelines.GUI_TEXTURED, p.texture(), px, y, 0, 0, pw, ph, p.width(), p.height(), p.width(), p.height());
+                        g.blit(GuiPipeline.TEXTURED, p.texture(), px, y, 0, 0, pw, ph, p.width(), p.height(), p.width(), p.height());
                         UiKit.cornerMask(g, px, y, pw, ph, 6, UiKit.BG);
                     } else {
                         UiKit.roundRect(g, px, y, pw, ph, 6, UiKit.SURFACE_2);

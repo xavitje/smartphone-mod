@@ -9,8 +9,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.gui.GuiPipeline;
+import nl.smartphonemod.client.DynamicTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -44,7 +44,7 @@ public class MapWidget extends AbstractWidget {
         NativeImage image = texture.getPixels();
         if (image != null) image.fillRect(0, 0, RES, RES, UNLOADED);
         texture.upload();
-        Minecraft.getInstance().getTextureManager().register(TEXTURE_ID, texture);
+        texture.register(TEXTURE_ID);
         var player = Minecraft.getInstance().player;
         if (player != null) {
             passCenterX = shownCenterX = player.getBlockX();
@@ -57,7 +57,7 @@ public class MapWidget extends AbstractWidget {
     }
 
     public void zoom(int zoom) {
-        this.zoom = Mth.clamp(zoom, 1, 8);
+        this.zoom = Math.clamp(zoom, 1, 8);
         nextRow = 0; // restart the pass at the new scale
     }
 
@@ -67,11 +67,12 @@ public class MapWidget extends AbstractWidget {
     }
 
     public void dispose() {
-        Minecraft.getInstance().getTextureManager().release(TEXTURE_ID);
+        DynamicTexture.release(TEXTURE_ID);
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float a = g.partialTicks();
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
 
@@ -81,7 +82,7 @@ public class MapWidget extends AbstractWidget {
         // The texture is square; a wider-than-tall widget shows the middle band.
         int srcH = (int) Math.min(RES, Math.round(height / scale));
         int srcV = (RES - srcH) / 2;
-        g.blit(RenderPipelines.GUI_TEXTURED, TEXTURE_ID, x, y, 0, srcV, width, height, RES, srcH, RES, RES);
+        g.blit(GuiPipeline.TEXTURED, TEXTURE_ID, x, y, 0, srcV, width, height, RES, srcH, RES, RES);
         double offsetY = srcV * scale;
         g.enableScissor(x, y, x + width, y + height);
         String dim = mc.level.dimension().identifier().toString();
@@ -92,8 +93,8 @@ public class MapWidget extends AbstractWidget {
             int px = x + (int) Math.round(((wp.x() - shownCenterX) / (double) zoom + RES / 2.0) * scale);
             int py = y + (int) Math.round(((wp.z() - shownCenterZ) / (double) zoom + RES / 2.0) * scale - offsetY);
             boolean nav = wp.id() == ClientPhoneState.navigationTarget;
-            px = Mth.clamp(px, x + 3, x + width - 4);
-            py = Mth.clamp(py, y + 3, y + height - 4);
+            px = Math.clamp(px, x + 3, x + width - 4);
+            py = Math.clamp(py, y + 3, y + height - 4);
             diamond(g, px, py, 4, 0xFF000000);
             diamond(g, px, py, 3, nav ? 0xFFFF9F0A : 0xFF0A84FF);
             label(g, mc, wp.name(), px + 5, py - 3);
@@ -102,8 +103,8 @@ public class MapWidget extends AbstractWidget {
         long now = System.currentTimeMillis();
         for (ClientPhoneState.Alert alert : ClientPhoneState.alerts) {
             if (!alert.alert().dimension().equals(dim)) continue;
-            int px = Mth.clamp(x + (int) Math.round(((alert.alert().x() - shownCenterX) / (double) zoom + RES / 2.0) * scale), x + 3, x + width - 4);
-            int py = Mth.clamp(y + (int) Math.round(((alert.alert().z() - shownCenterZ) / (double) zoom + RES / 2.0) * scale - offsetY), y + 3, y + height - 4);
+            int px = Math.clamp(x + (int) Math.round(((alert.alert().x() - shownCenterX) / (double) zoom + RES / 2.0) * scale), x + 3, x + width - 4);
+            int py = Math.clamp(y + (int) Math.round(((alert.alert().z() - shownCenterZ) / (double) zoom + RES / 2.0) * scale - offsetY), y + 3, y + height - 4);
             int r = 3 + (int) ((now / 120) % 4);
             g.fill(px - r, py - r, px + r, py + r, 0x66FF453A);
             g.fill(px - 2, py - 2, px + 2, py + 2, 0xFFFF453A);
@@ -118,8 +119,8 @@ public class MapWidget extends AbstractWidget {
             int py = y + (int) Math.round(((pos.z() - shownCenterZ) / (double) zoom + RES / 2.0) * scale - offsetY);
             int color = pos.friend() ? 0xFF30D158 : 0xFF000000 | colorFor(pos);
             boolean clamped = px < x + 2 || py < y + 2 || px > x + width - 3 || py > y + height - 3;
-            px = Mth.clamp(px, x + 2, x + width - 3);
-            py = Mth.clamp(py, y + 2, y + height - 3);
+            px = Math.clamp(px, x + 2, x + width - 3);
+            py = Math.clamp(py, y + 2, y + height - 3);
             g.fill(px - 3, py - 3, px + 3, py + 3, 0xFF000000);
             g.fill(px - 2, py - 2, px + 2, py + 2, clamped ? (color & 0x00FFFFFF) | 0x99000000 : color);
 

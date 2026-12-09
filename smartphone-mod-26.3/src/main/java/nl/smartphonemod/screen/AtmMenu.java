@@ -48,7 +48,7 @@ public class AtmMenu extends AbstractContainerMenu {
         this.player = inventory.player;
         deposit.startOpen(player);
 
-        addSlot(new Slot(deposit, 0, DEPOSIT_X, DEPOSIT_Y) {
+        addSlot(new Slot(deposit, 0, DEPOSIT_X, DEPOSIT_Y, Slot.Section.INPUT) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return CurrencyEntry.valueOf(AtmMenu.this.currencies, stack.getItem()) > 0;

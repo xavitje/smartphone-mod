@@ -86,11 +86,11 @@ public class CctvCameraBlockEntity extends BlockEntity {
         if (face() != AttachFace.WALL) return y;
         float base = facing().toYRot();
         float d = Mth.wrapDegrees(y - base);
-        return Mth.wrapDegrees(base + Mth.clamp(d, -80f, 80f));
+        return Mth.wrapDegrees(base + Math.clamp(d, -80f, 80f));
     }
 
     public void setView(float newYaw, float newPitch) {
-        float y = clampYaw(newYaw), p = Mth.clamp(newPitch, minPitch(), maxPitch());
+        float y = clampYaw(newYaw), p = Math.clamp(newPitch, minPitch(), maxPitch());
         if (Math.abs(Mth.wrapDegrees(y - yaw)) < 0.01f && Math.abs(p - pitch) < 0.01f) return;
         yaw = y;
         pitch = p;
@@ -135,7 +135,7 @@ public class CctvCameraBlockEntity extends BlockEntity {
 
     public void setViewClient(float y, float p) {
         yaw = clampYaw(y);
-        pitch = Mth.clamp(p, minPitch(), maxPitch());
+        pitch = Math.clamp(p, minPitch(), maxPitch());
     }
 
     @Override
@@ -167,7 +167,7 @@ public class CctvCameraBlockEntity extends BlockEntity {
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+    public CompoundTag getUpdateTag(net.minecraft.core.HolderGetter.Provider registries) {
         return saveCustomOnly(registries);
     }
 

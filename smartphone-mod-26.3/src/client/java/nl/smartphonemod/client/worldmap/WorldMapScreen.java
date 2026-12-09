@@ -60,17 +60,19 @@ public class WorldMapScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+    public void extractBackground(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float a = g.partialTicks();
         g.fill(0, 0, width, height, 0xFF000000);
         g.fill(0, 0, width, BAR, 0xFF111114); // bars behind the X/Z fields
         g.fill(0, height - FOOT, width, height, 0xFF111114);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float a = g.partialTicks();
         PhoneFont.push();
         try {
-            super.extractRenderState(g, mouseX, mouseY, a);
+            super.extractRenderState(g);
             pills.clear();
             actions.clear();
             // top bar

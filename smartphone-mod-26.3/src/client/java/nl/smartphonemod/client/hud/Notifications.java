@@ -10,7 +10,7 @@ import nl.smartphonemod.registry.ModSounds;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -85,12 +85,13 @@ public final class Notifications {
     }
 
     private static void play(SoundEvent sound, float volume) {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.0f, volume));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound), 1.0f, volume));
     }
 
     // ------------------------------------------------------------------ HUD
 
-    public static void render(GuiGraphicsExtractor g, DeltaTracker delta) {
+    public static void render(GuiGraphicsExtractor g) {
+        DeltaTracker delta = g.deltaTracker();
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.gui.hud.isHidden()) return;
         nl.smartphonemod.client.ui.PhoneFont.push();
@@ -122,8 +123,8 @@ public final class Notifications {
 
     private static int drawNote(GuiGraphicsExtractor g, Note n, long now, int y) {
         long age = now - n.time();
-        float in = Mth.clamp(age / (float) SLIDE_MS, 0, 1);
-        float out = Mth.clamp((SHOW_MS + SLIDE_MS - age) / (float) SLIDE_MS, 0, 1);
+        float in = Math.clamp(age / (float) SLIDE_MS, 0, 1);
+        float out = Math.clamp((SHOW_MS + SLIDE_MS - age) / (float) SLIDE_MS, 0, 1);
         float t = Math.min(in, out);
         float ease = 1 - (1 - t) * (1 - t) * (1 - t);
         var font = Minecraft.getInstance().font;
@@ -132,7 +133,7 @@ public final class Notifications {
         int h = 22 + body.size() * 9;
         int x = g.guiWidth() - 6 - (int) (WIDTH * ease) - (int) (6 * (1 - ease));
         UiKit.roundRect(g, x, y, WIDTH, h, 8, UiKit.withAlpha(UiKit.SURFACE, 0xE6));
-        g.blit(RenderPipelines.GUI_TEXTURED, icon(n.app()), x + 6, y + 6, 0, 0, 16, 16, 64, 64, 64, 64);
+        g.blit(GuiPipeline.TEXTURED, icon(n.app()), x + 6, y + 6, 0, 0, 16, 16, 64, 64, 64, 64);
         g.text(font, UiKit.ellipsize(n.title().getString(), WIDTH - 34), x + 27, y + 6, UiKit.TEXT, false);
         int ty = y + 16;
         for (FormattedCharSequence line : body) {
@@ -147,7 +148,7 @@ public final class Notifications {
         if (unread <= 0) return;
         var font = Minecraft.getInstance().font;
         int size = 14, x = g.guiWidth() - size - 6, y = 6;
-        g.blit(RenderPipelines.GUI_TEXTURED, icon("messages"), x, y, 0, 0, size, size, 64, 64, 64, 64);
+        g.blit(GuiPipeline.TEXTURED, icon("messages"), x, y, 0, 0, size, size, 64, 64, 64, 64);
         String count = unread > 99 ? "99+" : Integer.toString(unread);
         int w = Math.max(9, font.width(count) + 4);
         UiKit.roundRect(g, x + size - w + 4, y - 3, w, 9, 4, UiKit.RED);

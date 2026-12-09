@@ -41,7 +41,7 @@ public class PhoneScreenModel implements ItemModel {
     }
 
     public static void register() {
-        ItemModels.ID_MAPPER.put(SmartphoneMod.id("phone_screen"), Unbaked.MAP_CODEC);
+        net.minecraft.core.Registry.register(net.minecraft.client.core.registries.BuiltInClientRegistries.ITEM_MODEL_TYPE, SmartphoneMod.id("phone_screen"), Unbaked.MAP_CODEC);
     }
 
     @Override

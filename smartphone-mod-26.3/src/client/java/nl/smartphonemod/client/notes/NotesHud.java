@@ -10,7 +10,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 public final class NotesHud {
     private NotesHud() {}
 
-    public static void render(GuiGraphicsExtractor g, DeltaTracker delta) {
+    public static void render(GuiGraphicsExtractor g) {
+        DeltaTracker delta = g.deltaTracker();
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.gui.hud.isHidden()) return;
         if (mc.gui.screen() instanceof NotesArrangeScreen) return; // it draws them itself

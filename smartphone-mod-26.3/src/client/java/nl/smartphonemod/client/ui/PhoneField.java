@@ -51,7 +51,8 @@ public class PhoneField extends EditBox {
     }
 
     @Override
-    public void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+    public void extractWidgetRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float a = g.partialTicks();
         if (!isVisible()) return;
         UiKit.roundRect(g, getX(), getY(), getWidth(), getHeight(), 7, isFocused() ? UiKit.BLUE : UiKit.SURFACE_3);
         UiKit.roundRect(g, getX() + 1, getY() + 1, getWidth() - 2, getHeight() - 2, 6, UiKit.SURFACE_2);
@@ -64,7 +65,7 @@ public class PhoneField extends EditBox {
         setWidth(w - 10);
         g.enableScissor(x + 2, y, x + w - 3, y + getHeight());
         try {
-            super.extractWidgetRenderState(g, mouseX, mouseY, a);
+            super.extractWidgetRenderState(g);
         } finally {
             g.disableScissor();
             setX(x);

@@ -66,8 +66,9 @@ public class AtmScreen extends AbstractContainerScreen<AtmMenu> {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
-        super.extractBackground(g, mouseX, mouseY, a);
+    public void extractBackground(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float a = g.partialTicks();
+        super.extractBackground(g);
         // Vanilla-style panel drawn without a texture.
         int x0 = leftPos, y0 = topPos, x1 = leftPos + imageWidth, y1 = topPos + imageHeight;
         g.fill(x0, y0, x1, y1, 0xFF000000);
@@ -108,7 +109,7 @@ public class AtmScreen extends AbstractContainerScreen<AtmMenu> {
     }
 
     private void beep(net.minecraft.sounds.SoundEvent sound, float pitch) {
-        minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(sound, pitch, 0.6f));
+        minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound), pitch, 0.6f));
     }
 
     @Override
@@ -144,7 +145,8 @@ public class AtmScreen extends AbstractContainerScreen<AtmMenu> {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float a = g.partialTicks();
         // Ease the shown balance towards the real one (counting animation).
         long target = ClientPhoneState.balance;
         if (shownBalance < 0) shownBalance = target;
@@ -155,7 +157,7 @@ public class AtmScreen extends AbstractContainerScreen<AtmMenu> {
         }
         float ct = Math.min(1, (System.currentTimeMillis() - countStart) / 700f);
         shownBalance = countFrom + (countTo - countFrom) * (1 - (1 - ct) * (1 - ct));
-        super.extractRenderState(g, mouseX, mouseY, a);
+        super.extractRenderState(g);
         long now = System.currentTimeMillis();
         anims.removeIf(an -> now - an.start() > 900);
         for (Anim an : anims) {
@@ -203,8 +205,9 @@ public class AtmScreen extends AbstractContainerScreen<AtmMenu> {
     }
 
     @Override
-    protected void extractLabels(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-        super.extractLabels(g, mouseX, mouseY);
+    protected void extractLabels(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY();
+        super.extractLabels(g);
         Component deposit = Component.translatable("smartphone.atm.deposit");
         g.text(font, deposit, AtmMenu.DEPOSIT_X + 8 - font.width(deposit) / 2, AtmMenu.DEPOSIT_Y - 11, TEXT, false);
 

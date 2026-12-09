@@ -102,7 +102,8 @@ public class NoticeBoardScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+    public void extractBackground(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float a = g.partialTicks();
         g.fill(0, 0, width, height, 0x99000000);
     }
 
@@ -112,7 +113,8 @@ public class NoticeBoardScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float a = g.partialTicks();
         NoticeBoardBlockEntity be = board();
         if (be == null) return;
         PhoneFont.push();
@@ -127,7 +129,7 @@ public class NoticeBoardScreen extends Screen {
             if (editing) {
                 UiKit.roundRect(g, px + 2, py + 3, pw, ph, 3, 0x40000000);
                 UiKit.roundRect(g, px, py, pw, ph, 3, paper);
-                super.extractRenderState(g, mouseX, mouseY, a);
+                super.extractRenderState(g);
             } else {
                 Notes.Note n = new Notes.Note();
                 n.text = be.text().isBlank() ? "" : be.text();

@@ -11,7 +11,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 
@@ -28,7 +28,7 @@ public final class ModBlocks {
                     .lightLevel(state -> 6)
                     .noOcclusion()
                     .pushReaction(net.minecraft.world.level.material.PushReaction.IMMOVEABLE)
-                    .sound(SoundType.METAL)));
+                    .sound(BlockSoundSets.METAL)));
 
     public static final Item ATM_ITEM = Registry.register(BuiltInRegistries.ITEM, ATM_ITEM_KEY,
             new net.minecraft.world.item.DoubleHighBlockItem(ATM, new Item.Properties().setId(ATM_ITEM_KEY).useBlockDescriptionPrefix()));
@@ -44,7 +44,7 @@ public final class ModBlocks {
                     .requiresCorrectToolForDrops()
                     .lightLevel(state -> 7)
                     .noOcclusion()
-                    .sound(SoundType.COPPER)));
+                    .sound(BlockSoundSets.COPPER)));
 
     public static final Item STORAGE_HUB_ITEM = Registry.register(BuiltInRegistries.ITEM, STORAGE_HUB_ITEM_KEY,
             new BlockItem(STORAGE_HUB, new Item.Properties().setId(STORAGE_HUB_ITEM_KEY).useBlockDescriptionPrefix()));
@@ -58,7 +58,7 @@ public final class ModBlocks {
                     .mapColor(MapColor.METAL)
                     .strength(1.5f, 6.0f)
                     .noOcclusion()
-                    .sound(SoundType.METAL)));
+                    .sound(BlockSoundSets.METAL)));
 
     public static final Item CCTV_ITEM = Registry.register(BuiltInRegistries.ITEM, CCTV_ITEM_KEY,
             new BlockItem(CCTV_CAMERA, new Item.Properties().setId(CCTV_ITEM_KEY).useBlockDescriptionPrefix()));
@@ -74,7 +74,7 @@ public final class ModBlocks {
                     .noOcclusion()
                     .noCollision()
                     .ignitedByLava()
-                    .sound(SoundType.WOOD)));
+                    .sound(BlockSoundSets.WOOD)));
 
     public static final Item NOTICE_BOARD_ITEM = Registry.register(BuiltInRegistries.ITEM, NOTICE_BOARD_ITEM_KEY,
             new BlockItem(NOTICE_BOARD, new Item.Properties().setId(NOTICE_BOARD_ITEM_KEY).useBlockDescriptionPrefix()));
@@ -88,7 +88,7 @@ public final class ModBlocks {
                     .mapColor(MapColor.COLOR_ORANGE)
                     .strength(2.0f, 6.0f)
                     .lightLevel(state -> state.getValue(nl.smartphonemod.smarthome.SmartSwitchBlock.POWERED) ? 7 : 2)
-                    .sound(SoundType.COPPER)));
+                    .sound(BlockSoundSets.COPPER)));
 
     public static final Item SMART_SWITCH_ITEM = Registry.register(BuiltInRegistries.ITEM, SMART_SWITCH_ITEM_KEY,
             new BlockItem(SMART_SWITCH, new Item.Properties().setId(SMART_SWITCH_ITEM_KEY).useBlockDescriptionPrefix()));

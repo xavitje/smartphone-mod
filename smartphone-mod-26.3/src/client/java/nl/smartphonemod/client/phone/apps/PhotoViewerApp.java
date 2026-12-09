@@ -7,7 +7,7 @@ import nl.smartphonemod.client.ui.UiKit;
 import nl.smartphonemod.network.C2S;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.layouts.LinearLayout;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 
 /** Full photo, with share (to a contact or group) and delete for your own photos. */
@@ -39,7 +39,7 @@ public class PhotoViewerApp extends PhoneApp {
                 UiKit.textCentered(g, Component.translatable("smartphone.photos.loading"), x + cw / 2, y + ch / 2 - 4, UiKit.TEXT_3);
                 return;
             }
-            g.blit(RenderPipelines.GUI_TEXTURED, pp.texture(), x, y, 0, 0, cw, ch, pp.width(), pp.height(), pp.width(), pp.height());
+            g.blit(GuiPipeline.TEXTURED, pp.texture(), x, y, 0, 0, cw, ch, pp.width(), pp.height(), pp.width(), pp.height());
             UiKit.cornerMask(g, x, y, cw, ch, 8, UiKit.BG);
         }));
         if (!own) return;

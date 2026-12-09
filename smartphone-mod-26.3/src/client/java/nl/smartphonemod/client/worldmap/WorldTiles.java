@@ -8,7 +8,7 @@ import nl.smartphonemod.worldmap.BiomeColors;
 import nl.smartphonemod.worldmap.Tile;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import nl.smartphonemod.client.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
@@ -120,15 +120,15 @@ public final class WorldTiles {
         } else {
             e.hlDynamic = new DynamicTexture(() -> "World map highlight", img);
             e.hlTexture = SmartphoneMod.id("dynamic/worldmap_hl_" + (counter++));
-            Minecraft.getInstance().getTextureManager().register(e.hlTexture, e.hlDynamic);
+            e.hlDynamic.register(e.hlTexture);
         }
         e.hlBiome = biome;
         return e.hlTexture;
     }
 
     private static void release(Entry e) {
-        Minecraft.getInstance().getTextureManager().release(e.texture);
-        if (e.hlTexture != null) Minecraft.getInstance().getTextureManager().release(e.hlTexture);
+        DynamicTexture.release(e.texture);
+        if (e.hlTexture != null) DynamicTexture.release(e.hlTexture);
     }
 
     public static boolean pending(String dim, int zoom, int x, int z) {
@@ -163,7 +163,7 @@ public final class WorldTiles {
             tex = old.dynamic;
         } else {
             tex = new DynamicTexture(() -> "World map tile", img);
-            Minecraft.getInstance().getTextureManager().register(id, tex);
+            tex.register(id);
         }
         var p = Minecraft.getInstance().player;
         Entry ne = new Entry(id, tex, t.palette(), pixels, t.masked(), p == null ? 0 : p.getX(), p == null ? 0 : p.getZ());

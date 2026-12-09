@@ -16,7 +16,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import nl.smartphonemod.client.FrameGrabber;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import nl.smartphonemod.client.DynamicTexture;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.network.chat.Component;
@@ -331,7 +331,7 @@ public final class CallClient {
         Minecraft mc = Minecraft.getInstance();
         if (tex == null || tex.getPixels() == null || tex.getPixels().getWidth() != img.getWidth() || tex.getPixels().getHeight() != img.getHeight()) {
             tex = new DynamicTexture(() -> label, img);
-            mc.getTextureManager().register(id, tex);
+            tex.register(id);
             return tex;
         }
         tex.getPixels().copyFrom(img);
@@ -372,14 +372,15 @@ public final class CallClient {
     }
 
     private static void play(SoundEvent sound, float volume) {
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, 1f, volume));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound), 1f, volume));
     }
 
     // ------------------------------------------------------------------ HUD (phone put away)
 
     public static final Identifier HUD_ID = SmartphoneMod.id("call");
 
-    public static void render(GuiGraphicsExtractor g, DeltaTracker delta) {
+    public static void render(GuiGraphicsExtractor g) {
+        DeltaTracker delta = g.deltaTracker();
         Minecraft mc = Minecraft.getInstance();
         if (!inCall() || mc.player == null || mc.gui.hud.isHidden() || mc.gui.screen() instanceof PhoneScreen) return;
         nl.smartphonemod.client.ui.PhoneFont.push();

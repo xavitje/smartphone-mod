@@ -9,7 +9,7 @@ import nl.smartphonemod.client.ui.UiKit;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -75,7 +75,8 @@ public class CallApp extends PhoneApp {
         public void playDownSound(net.minecraft.client.sounds.SoundManager soundManager) {}
 
         @Override
-        protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mx, int my, float a) {
+        protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
+            int mx = g.mouseX(), my = g.mouseY(); float a = g.partialTicks();
             hits.clear();
             int X = phone.screenX(), Y = phone.screenY(), W = phone.screenW(), H = phone.screenH();
             g.fill(X, Y, X + W, Y + H, 0xFF000000);
@@ -218,9 +219,9 @@ public class CallApp extends PhoneApp {
                 return;
             }
             UiKit.roundRect(g, x - 2, y - 2, size + 4, size + 4, 5, 0x55FFFFFF);
-            g.blit(RenderPipelines.GUI_TEXTURED, skin, x, y, 8, 8, size, size, 8, 8, 64, 64);
+            g.blit(GuiPipeline.TEXTURED, skin, x, y, 8, 8, size, size, 8, 8, 64, 64);
             int o = size / 16;
-            g.blit(RenderPipelines.GUI_TEXTURED, skin, x - o, y - o, 40, 8, size + 2 * o, size + 2 * o, 8, 8, 64, 64);
+            g.blit(GuiPipeline.TEXTURED, skin, x - o, y - o, 40, 8, size + 2 * o, size + 2 * o, 8, 8, 64, 64);
         }
 
         private void smallLeft(GuiGraphicsExtractor g, Component text, int x, int y, int color) {
@@ -257,7 +258,7 @@ public class CallApp extends PhoneApp {
         private void cover(GuiGraphicsExtractor g, Identifier tex, int x, int y, int bw, int bh, int tw, int th) {
             float scale = Math.max(bw / (float) tw, bh / (float) th);
             int sw = Math.max(1, Math.round(bw / scale)), sh = Math.max(1, Math.round(bh / scale));
-            g.blit(RenderPipelines.GUI_TEXTURED, tex, x, y, (tw - sw) / 2f, (th - sh) / 2f, bw, bh, sw, sh, tw, th);
+            g.blit(GuiPipeline.TEXTURED, tex, x, y, (tw - sw) / 2f, (th - sh) / 2f, bw, bh, sw, sh, tw, th);
         }
 
         private void round(GuiGraphicsExtractor g, int cx, int cy, int r, int color, int mx, int my, Runnable action) {

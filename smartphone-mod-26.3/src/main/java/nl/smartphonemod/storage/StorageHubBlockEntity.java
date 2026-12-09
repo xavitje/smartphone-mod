@@ -139,7 +139,7 @@ public class StorageHubBlockEntity extends BlockEntity implements ExtendedMenuPr
     }
 
     @Override
-    public net.minecraft.nbt.CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider registries) {
+    public net.minecraft.nbt.CompoundTag getUpdateTag(net.minecraft.core.HolderGetter.Provider registries) {
         try (var reporter = new net.minecraft.util.ProblemReporter.ScopedCollector(problemPath(), org.slf4j.LoggerFactory.getLogger("smartphone"))) {
             var out = net.minecraft.world.level.storage.TagValueOutput.createWithContext(reporter, registries);
             writeDisplay(out);

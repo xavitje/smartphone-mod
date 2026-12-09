@@ -1,5 +1,6 @@
 package nl.smartphonemod.client.worldmap;
 
+import nl.smartphonemod.client.DynamicTexture;
 import nl.smartphonemod.client.ClientPhoneState;
 import nl.smartphonemod.client.ui.UiKit;
 import nl.smartphonemod.network.S2C;
@@ -9,7 +10,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -64,7 +65,7 @@ public class WorldMapWidget extends AbstractWidget {
     private static int level() {
         // the tile level whose pixels are closest to what is on screen
         double l = Math.log(scale / 4.0) / Math.log(4);
-        return Mth.clamp((int) Math.round(l), 0, Tile.MAX_ZOOM);
+        return Math.clamp((int) Math.round(l), 0, Tile.MAX_ZOOM);
     }
 
     public static String dimension() {
@@ -109,7 +110,8 @@ public class WorldMapWidget extends AbstractWidget {
     }
 
     @Override
-    protected void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
+    protected void extractWidgetRenderState(GuiGraphicsExtractor g) {
+        int mouseX = g.mouseX(), mouseY = g.mouseY(); float a = g.partialTicks();
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
         String dim = dimension();
@@ -177,7 +179,7 @@ public class WorldMapWidget extends AbstractWidget {
         if (info != null && !info.admin() && here) {
             double r = info.radius() / scale;
             int pcx = (int) Math.round(x + (mc.player.getX() - left) / scale), pcz = (int) Math.round(y + (mc.player.getZ() - top) / scale);
-            int steps = (int) Mth.clamp(r * 0.8, 24, 180);
+            int steps = (int) Math.clamp(r * 0.8, 24, 180);
             for (int i = 0; i < steps; i++) {
                 double an = i * Math.PI * 2 / steps;
                 int px = pcx + (int) Math.round(Math.cos(an) * r), pz = pcz + (int) Math.round(Math.sin(an) * r);
@@ -256,17 +258,17 @@ public class WorldMapWidget extends AbstractWidget {
             for (int y = 0; y < n; y++)
                 for (int x = 0; x < n; x++) {
                     double d = Math.hypot(x + 0.5 - n / 2.0, y + 0.5 - n / 2.0);
-                    int a = (int) Math.round(Mth.clamp(n / 2.0 - d, 0, 1) * 255);
+                    int a = (int) Math.round(Math.clamp(n / 2.0 - d, 0, 1) * 255);
                     img.setPixel(x, y, (a << 24) | 0xFFFFFF);
                 }
             disc = nl.smartphonemod.SmartphoneMod.id("dynamic/worldmap_disc");
-            Minecraft.getInstance().getTextureManager().register(disc, new net.minecraft.client.renderer.texture.DynamicTexture(() -> "World map disc", img));
+            (new nl.smartphonemod.client.DynamicTexture(() -> "World map disc", img)).register(disc);
         }
         return disc;
     }
 
     private static void disc(GuiGraphicsExtractor g, int cx, int cy, int r, int color) {
-        g.blit(RenderPipelines.GUI_TEXTURED, disc(), cx - r, cy - r, 0, 0, 2 * r, 2 * r, 32, 32, 32, 32, color);
+        g.blit(GuiPipeline.TEXTURED, disc(), cx - r, cy - r, 0, 0, 2 * r, 2 * r, 32, 32, 32, 32, color);
     }
 
     public static void icon(GuiGraphicsExtractor g, String type, int cx, int cy, boolean confirmed, boolean highlight, boolean badge) {
@@ -382,7 +384,7 @@ public class WorldMapWidget extends AbstractWidget {
         panelRows.add(new Object[]{"*none", px + pw - 6 - nw, hy, nw, 10});
         int rowH = 13, listTop = py + 17, visibleRows = Math.max(1, (ph - 19) / rowH);
         List<String> fams = new ArrayList<>(counts.keySet());
-        panelScroll = Mth.clamp(panelScroll, 0, Math.max(0, fams.size() - visibleRows));
+        panelScroll = Math.clamp(panelScroll, 0, Math.max(0, fams.size() - visibleRows));
         g.enableScissor(px, listTop, px + pw, py + ph - 2);
         for (int i = panelScroll; i < fams.size() && i < panelScroll + visibleRows + 1; i++) {
             String f = fams.get(i);
@@ -411,12 +413,12 @@ public class WorldMapWidget extends AbstractWidget {
 
     private static void blitTile(GuiGraphicsExtractor g, WorldTiles.Entry e, double sx, double sz, double size) {
         int ix = (int) Math.floor(sx), iz = (int) Math.floor(sz), is = (int) Math.ceil(sx + size) - ix;
-        g.blit(RenderPipelines.GUI_TEXTURED, e.texture, ix, iz, 0, 0, is, is, Tile.SIZE, Tile.SIZE, Tile.SIZE, Tile.SIZE);
+        g.blit(GuiPipeline.TEXTURED, e.texture, ix, iz, 0, 0, is, is, Tile.SIZE, Tile.SIZE, Tile.SIZE, Tile.SIZE);
     }
 
     private static void blitTex(GuiGraphicsExtractor g, net.minecraft.resources.Identifier tex, double sx, double sz, double size) {
         int ix = (int) Math.floor(sx), iz = (int) Math.floor(sz), is = (int) Math.ceil(sx + size) - ix;
-        g.blit(RenderPipelines.GUI_TEXTURED, tex, ix, iz, 0, 0, is, is, Tile.SIZE, Tile.SIZE, Tile.SIZE, Tile.SIZE);
+        g.blit(GuiPipeline.TEXTURED, tex, ix, iz, 0, 0, is, is, Tile.SIZE, Tile.SIZE, Tile.SIZE, Tile.SIZE);
     }
 
     /** Lines every 16 .. 16384 blocks (whatever gives ~50 px), brighter on X = 0 and Z = 0, with labels when big. */
@@ -475,7 +477,7 @@ public class WorldMapWidget extends AbstractWidget {
         WorldTiles.Entry e = WorldTiles.get(dim, lvl, tx, tz);
         if (e == null) return null;
         int px = Math.floorMod((int) Math.floor(bx), span) / bpp, pz = Math.floorMod((int) Math.floor(bz), span) / bpp;
-        return e.biome(Mth.clamp(px, 0, Tile.SIZE - 1), Mth.clamp(pz, 0, Tile.SIZE - 1));
+        return e.biome(Math.clamp(px, 0, Tile.SIZE - 1), Math.clamp(pz, 0, Tile.SIZE - 1));
     }
 
     public static String biomeName(String id) {
@@ -687,7 +689,7 @@ public class WorldMapWidget extends AbstractWidget {
         // zoom around the mouse
         double bx = centerX + (mx - getX() - width / 2.0) * scale, bz = centerZ + (my - getY() - height / 2.0) * scale;
         double old = scale;
-        scale = Mth.clamp(scale * (sy > 0 ? 0.8 : 1.25), 1, MAX_SCALE);
+        scale = Math.clamp(scale * (sy > 0 ? 0.8 : 1.25), 1, MAX_SCALE);
         if (!follow) {
             centerX = bx - (bx - centerX) * scale / old;
             centerZ = bz - (bz - centerZ) * scale / old;

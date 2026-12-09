@@ -4,7 +4,7 @@ import nl.smartphonemod.client.hud.Notifications;
 import nl.smartphonemod.client.phone.PhoneApp;
 import nl.smartphonemod.client.ui.UiKit;
 import net.minecraft.client.gui.layouts.LinearLayout;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -43,7 +43,7 @@ public class NotificationsApp extends PhoneApp {
         if (Notifications.HISTORY.isEmpty()) rows.add(UiKit.textRow(Component.translatable("smartphone.notify.center.empty"), 0xD8FFFFFF));
         for (Notifications.Note n : Notifications.HISTORY) {
             UiKit.ListRow.Leading icon = (g, x, y, size) ->
-                    g.blit(RenderPipelines.GUI_TEXTURED, Notifications.icon(n.app()), x, y, 0, 0, size, size, 64, 64, 64, 64);
+                    g.blit(GuiPipeline.TEXTURED, Notifications.icon(n.app()), x, y, 0, 0, size, size, 64, 64, 64, 64);
             rows.add(new UiKit.ListRow(icon, n.title(), n.body(), ago(n.time()), UiKit.TEXT_2, () -> {
                 PhoneApp target = n.link() != null ? n.link().get() : HomeApp.create(n.app());
                 if (target != null) phone.replace(target);

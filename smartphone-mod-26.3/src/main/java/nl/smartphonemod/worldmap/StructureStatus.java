@@ -48,7 +48,7 @@ public final class StructureStatus {
         int cx = chunk.getPos().x(), cz = chunk.getPos().z();
         Map<Structure, net.minecraft.world.level.levelgen.structure.StructureStart> starts = chunk.getAllStarts();
         for (var e : starts.entrySet()) {
-            if (!e.getValue().isValid()) continue;
+            if (e.getValue().getPieces().isEmpty()) continue;
             String id = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.STRUCTURE).getKey(e.getKey()) instanceof net.minecraft.resources.Identifier k
                     ? k.toString() : null;
             if (id == null) continue;
@@ -60,7 +60,7 @@ public final class StructureStatus {
             boolean any = false;
             for (var entry : set.value().structures()) {
                 var s = starts.get(entry.structure().value());
-                if (s != null && s.isValid()) { any = true; break; }
+                if (s != null && !s.getPieces().isEmpty()) { any = true; break; }
             }
             if (!any) {
                 String setId = set.unwrapKey().map(k -> k.identifier().toString()).orElse("?");

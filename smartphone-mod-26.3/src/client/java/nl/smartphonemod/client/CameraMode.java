@@ -11,7 +11,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.PauseScreen;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -164,7 +164,8 @@ public final class CameraMode {
         return new float[]{v[0] / (float) sw, v[1] / (float) sh, (v[0] + v[2]) / (float) sw, (v[1] + v[3]) / (float) sh};
     }
 
-    public static void render(GuiGraphicsExtractor g, DeltaTracker delta) {
+    public static void render(GuiGraphicsExtractor g) {
+        DeltaTracker delta = g.deltaTracker();
         if (!active) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.gui.screen() != null) return;
@@ -251,7 +252,7 @@ public final class CameraMode {
         PhotoCache.Photo p = last == 0 ? null : PhotoCache.get(last);
         if (p != null) {
             int s = 22, side = Math.min(p.width(), p.height());
-            g.blit(RenderPipelines.GUI_TEXTURED, p.texture(), x + 16, y + h - s - 6, (p.width() - side) / 2f, (p.height() - side) / 2f,
+            g.blit(GuiPipeline.TEXTURED, p.texture(), x + 16, y + h - s - 6, (p.width() - side) / 2f, (p.height() - side) / 2f,
                     s, s, side, side, p.width(), p.height());
         }
 

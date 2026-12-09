@@ -1,9 +1,9 @@
 package nl.smartphonemod.server;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.LongArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.LongArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
@@ -35,7 +35,7 @@ public final class AdminCommands {
     private AdminCommands() {}
 
     private static final com.mojang.brigadier.suggestion.SuggestionProvider<CommandSourceStack> PLAYERS =
-            (ctx, builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(ctx.getSource().getServer().getPlayerNames(), builder);
+            net.minecraft.commands.suggestions.SuggestionProviders.serverOnly((server, ctx, builder) -> net.minecraft.commands.suggestions.SuggestionContext.suggest(server.getPlayerNames(), builder));
 
     private static int backup(com.mojang.brigadier.context.CommandContext<CommandSourceStack> ctx) {
         CommandSourceStack source = ctx.getSource();
@@ -100,20 +100,20 @@ public final class AdminCommands {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("phone")
-                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .requires(Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("balance")
-                        .then(Commands.argument("player", StringArgumentType.word()).suggests(PLAYERS)
-                                .executes(ctx -> balance(ctx, StringArgumentType.getString(ctx, "player")))))
+                        .then(Commands.argument("player", StringArgument.word()).suggests(PLAYERS)
+                                .executes(ctx -> balance(ctx, StringArgument.getString(ctx, "player")))))
                 .then(Commands.literal("give").then(amountArgs("give")))
                 .then(Commands.literal("take").then(amountArgs("take")))
                 .then(Commands.literal("set").then(amountArgs("set")))
                 .then(Commands.literal("log")
                         .executes(ctx -> log(ctx, null, 15))
-                        .then(Commands.argument("player", StringArgumentType.word()).suggests(PLAYERS)
-                                .executes(ctx -> log(ctx, StringArgumentType.getString(ctx, "player"), 15))
-                                .then(Commands.argument("limit", IntegerArgumentType.integer(1, 100))
-                                        .executes(ctx -> log(ctx, StringArgumentType.getString(ctx, "player"),
-                                                IntegerArgumentType.getInteger(ctx, "limit"))))))
+                        .then(Commands.argument("player", StringArgument.word()).suggests(PLAYERS)
+                                .executes(ctx -> log(ctx, StringArgument.getString(ctx, "player"), 15))
+                                .then(Commands.argument("limit", IntegerArgument.integer(1, 100))
+                                        .executes(ctx -> log(ctx, StringArgument.getString(ctx, "player"),
+                                                IntegerArgument.getInteger(ctx, "limit"))))))
                 .then(Commands.literal("export").executes(AdminCommands::export))
                 .then(Commands.literal("suspicious").executes(AdminCommands::suspicious))
                 .then(Commands.literal("backup").executes(AdminCommands::backup))
@@ -135,14 +135,14 @@ public final class AdminCommands {
                                     reply(ctx.getSource(), Component.literal("Known: " + String.join(", ", nl.smartphonemod.worldmap.StructureTypes.knownFamilies())));
                                     return 1;
                                 })
-                                .then(Commands.argument("type", StringArgumentType.string())
-                                        .suggests((c, b) -> {
+                                .then(Commands.argument("type", StringArgument.string())
+                                        .suggests(net.minecraft.commands.suggestions.SuggestionProviders.serverOnly((server, c, b) -> {
                                             b.suggest("*");
                                             nl.smartphonemod.worldmap.StructureTypes.knownFamilies().forEach(b::suggest);
                                             return b.buildFuture();
-                                        })
-                                        .then(Commands.literal("on").executes(ctx -> setType(ctx.getSource(), StringArgumentType.getString(ctx, "type"), true)))
-                                        .then(Commands.literal("off").executes(ctx -> setType(ctx.getSource(), StringArgumentType.getString(ctx, "type"), false)))))
+                                        }))
+                                        .then(Commands.literal("on").executes(ctx -> setType(ctx.getSource(), StringArgument.getString(ctx, "type"), true)))
+                                        .then(Commands.literal("off").executes(ctx -> setType(ctx.getSource(), StringArgument.getString(ctx, "type"), false)))))
                         .then(Commands.literal("pregen")
                                 .executes(ctx -> {
                                     reply(ctx.getSource(), Component.literal("World map " + nl.smartphonemod.worldmap.WorldMapService.pregenStatus()));
@@ -153,13 +153,13 @@ public final class AdminCommands {
                                     reply(ctx.getSource(), Component.literal(ok ? "Pregen stopped." : "No pregen running."));
                                     return ok ? 1 : 0;
                                 }))
-                                .then(Commands.argument("radius", com.mojang.brigadier.arguments.IntegerArgumentType.integer(256, 32768))
-                                        .executes(ctx -> pregen(ctx.getSource(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "radius"), null))
+                                .then(Commands.argument("radius", net.minecraft.commands.arguments.IntegerArgument.integer(256, 32768))
+                                        .executes(ctx -> pregen(ctx.getSource(), net.minecraft.commands.arguments.IntegerArgument.getInteger(ctx, "radius"), null))
                                         .then(Commands.argument("dimension", net.minecraft.commands.arguments.DimensionArgument.dimension())
-                                                .executes(ctx -> pregen(ctx.getSource(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "radius"),
+                                                .executes(ctx -> pregen(ctx.getSource(), net.minecraft.commands.arguments.IntegerArgument.getInteger(ctx, "radius"),
                                                         net.minecraft.commands.arguments.DimensionArgument.getDimension(ctx, "dimension"))))))
-                        .then(Commands.literal("forget").then(Commands.argument("player", StringArgumentType.word()).suggests(PLAYERS)
-                                .executes(ctx -> forgetMap(ctx.getSource(), StringArgumentType.getString(ctx, "player")))))));
+                        .then(Commands.literal("forget").then(Commands.argument("player", StringArgument.word()).suggests(PLAYERS)
+                                .executes(ctx -> forgetMap(ctx.getSource(), StringArgument.getString(ctx, "player")))))));
     }
 
     /** Pregen around the player who runs it (or 0,0 from the console), in their dimension unless one is given. */
@@ -179,10 +179,10 @@ public final class AdminCommands {
     }
 
     private static com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, String> amountArgs(String action) {
-        return Commands.argument("player", StringArgumentType.word()).suggests(PLAYERS)
-                .then(Commands.argument("amount", LongArgumentType.longArg(0, 1_000_000_000L))
-                        .executes(ctx -> adjust(ctx, action, StringArgumentType.getString(ctx, "player"),
-                                LongArgumentType.getLong(ctx, "amount"))));
+        return Commands.argument("player", StringArgument.word()).suggests(PLAYERS)
+                .then(Commands.argument("amount", LongArgument.longArg(0, 1_000_000_000L))
+                        .executes(ctx -> adjust(ctx, action, StringArgument.getString(ctx, "player"),
+                                LongArgument.getLong(ctx, "amount"))));
     }
 
     private static boolean ready(CommandSourceStack source) {

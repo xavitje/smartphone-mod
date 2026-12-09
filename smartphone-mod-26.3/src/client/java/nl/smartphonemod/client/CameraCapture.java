@@ -87,7 +87,7 @@ public final class CameraCapture {
 
     private static void finish(Minecraft mc, byte[] jpeg) {
         if (!hudWasHidden && mc.gui.hud.isHidden()) mc.gui.hud.toggle();
-        mc.getSoundManager().play(SimpleSoundInstance.forUI(ModSounds.SHUTTER, 1.0f, 0.8f));
+        mc.getSoundManager().play(SimpleSoundInstance.forUI(net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(ModSounds.SHUTTER), 1.0f, 0.8f));
         if (jpeg != null) saveLocalCopy(mc, jpeg);
         if (jpeg != null && ClientPlayNetworking.canSend(C2S.PhotoUpload.ID)) {
             ClientPlayNetworking.send(new C2S.PhotoUpload(jpeg));
