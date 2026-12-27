@@ -113,3 +113,9 @@ jar {
         tmp.renameTo(file)
     }
 }
+
+// ./gradlew jobCheck: self-check for the money in the Jobs app
+tasks.register('jobCheck', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'nl.smartphonemod.server.JobCheck'
+}

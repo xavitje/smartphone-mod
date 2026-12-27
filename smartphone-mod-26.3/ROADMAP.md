@@ -16,6 +16,8 @@ Volledige versie met mockups: https://claude.ai/artifact/YQb3C4BgZJL97G6D62DAJs
 - Structureel: cache + optimistisch (direct openen), Esc = stap terug, terugvegen, deep links uit meldingen, meldingencentrum, zoeken overal, beter typen, tekst/telefoongrootte, loopmodus.
 
 ## Status
+- **2.14.0 (27-12-2026):** Klusjes-app (beloning vast in de rij, tabel jobs, `./gradlew jobCheck`), Blockgram-activiteit (tabel
+  gram_activity, meldingen ook na offline, tik opent de post). Schema 15. CCTV met Iris + Complementary getest: geen fouten.
 - **2.8.0 klaar (22-10-2026):** camera's per stuk Beweging/Altijd aan, opname 5×/s alleen als actief, `/phone perf`,
   particle-index parkour, pinautomaat 2 hoog met live saldo + tijd (Figtree-font), opslaghub met live top-9 display,
   Esc = stap terug, telefoon onthoudt laatste app (5 min), cache voor chats en ranglijsten. Schema 6, protocol 8.

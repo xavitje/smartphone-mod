@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit;
  * <p>The schema is versioned: {@link #migrate} upgrades older databases in place.
  */
 public final class PhoneDatabase {
-    static final int SCHEMA_VERSION = 14;
+    static final int SCHEMA_VERSION = 15;
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
         java.lang.Thread t = new java.lang.Thread(r, "Smartphone-DB");
@@ -411,6 +411,24 @@ public final class PhoneDatabase {
                 s.execute("CREATE TABLE IF NOT EXISTS follows (follower TEXT NOT NULL, followee TEXT NOT NULL, PRIMARY KEY (follower, followee))");
                 s.execute("CREATE INDEX IF NOT EXISTS idx_follows_followee ON follows(followee)");
                 s.execute("CREATE TABLE IF NOT EXISTS gram_profiles (uuid TEXT PRIMARY KEY, bio TEXT NOT NULL)");
+                // --- version 15: jobs (the reward is held in the row while status < 3) and Blockgram activity
+                s.execute("""
+                        CREATE TABLE IF NOT EXISTS jobs (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL, worker TEXT,
+                            title TEXT NOT NULL, body TEXT NOT NULL, reward INTEGER NOT NULL CHECK (reward > 0),
+                            status INTEGER NOT NULL, ts INTEGER NOT NULL, changed INTEGER NOT NULL,
+                            dim TEXT NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL, z INTEGER NOT NULL
+                        )""");
+                s.execute("CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status, changed)");
+                s.execute("CREATE INDEX IF NOT EXISTS idx_jobs_owner ON jobs(owner)");
+                s.execute("CREATE INDEX IF NOT EXISTS idx_jobs_worker ON jobs(worker)");
+                s.execute("""
+                        CREATE TABLE IF NOT EXISTS gram_activity (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL, actor TEXT NOT NULL,
+                            kind INTEGER NOT NULL, post_id INTEGER NOT NULL, comment_id INTEGER NOT NULL,
+                            ts INTEGER NOT NULL, seen INTEGER NOT NULL DEFAULT 0,
+                            UNIQUE (owner, actor, kind, post_id, comment_id)
+                        )""");
                 // --- version 12: normal (sound only) calls next to video calls
                 if (version < 12) addColumn(tx, "calls", "video", "INTEGER NOT NULL DEFAULT 1");
                 if (version < 7) {

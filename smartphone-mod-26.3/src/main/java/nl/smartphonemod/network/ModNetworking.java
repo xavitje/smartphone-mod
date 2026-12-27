@@ -39,6 +39,10 @@ public final class ModNetworking {
         c2s.register(C2S.MarketRequest.ID, C2S.MarketRequest.CODEC);
         c2s.register(C2S.MarketSell.ID, C2S.MarketSell.CODEC);
         c2s.register(C2S.MarketAction.ID, C2S.MarketAction.CODEC);
+        c2s.register(C2S.JobList.ID, C2S.JobList.CODEC);
+        c2s.register(C2S.JobCreate.ID, C2S.JobCreate.CODEC);
+        c2s.register(C2S.JobAction.ID, C2S.JobAction.CODEC);
+        c2s.register(C2S.GramActivity.ID, C2S.GramActivity.CODEC);
         c2s.registerLarge(C2S.PhotoUpload.ID, C2S.PhotoUpload.CODEC, C2S.MAX_PHOTO_BYTES + 64);
         c2s.register(C2S.PhotoRequest.ID, C2S.PhotoRequest.CODEC);
         c2s.register(C2S.Gallery.ID, C2S.Gallery.CODEC);
@@ -138,6 +142,9 @@ public final class ModNetworking {
         s2c.register(S2C.GramFeed.ID, S2C.GramFeed.CODEC);
         s2c.register(S2C.GramComments.ID, S2C.GramComments.CODEC);
         s2c.register(S2C.GramUsers.ID, S2C.GramUsers.CODEC);
+        s2c.register(S2C.GramActivity.ID, S2C.GramActivity.CODEC);
+        s2c.register(S2C.GramNews.ID, S2C.GramNews.CODEC);
+        s2c.register(S2C.JobData.ID, S2C.JobData.CODEC);
     }
 
     /** Fabric runs these receivers on the server thread. Each one first checks the phone is in hand. */
@@ -190,6 +197,11 @@ public final class ModNetworking {
         on(C2S.MapRequest.ID, (p, player) -> GpsService.sendMapData(player));
         on(C2S.WaypointSave.ID, (p, player) -> GpsService.saveWaypoint(player, p.name()));
         on(C2S.WaypointDelete.ID, (p, player) -> GpsService.deleteWaypoint(player, p.id()));
+        // Jobs
+        on(C2S.JobList.ID, (p, player) -> nl.smartphonemod.server.JobService.send(player, "", "", true));
+        on(C2S.JobCreate.ID, (p, player) -> nl.smartphonemod.server.JobService.create(player, p.title(), p.body(), p.reward(), p.here()));
+        on(C2S.JobAction.ID, (p, player) -> nl.smartphonemod.server.JobService.act(player, p.id(), p.action()));
+        on(C2S.GramActivity.ID, (p, player) -> BlockgramService.activity(player));
         // Market
         on(C2S.MarketRequest.ID, (p, player) -> MarketService.sendMarket(player, p.query(), "", "", true));
         on(C2S.MarketSell.ID, (p, player) -> MarketService.sell(player, p.slot(), p.price()));

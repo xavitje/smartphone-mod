@@ -58,6 +58,20 @@ public final class ClientPhoneState {
     public static boolean marketStatusOk = true;
     public static long marketStatusTime;
 
+    /** Jobs app (null until asked), and when its status line came in. */
+    public static S2C.JobData jobs;
+    public static long jobsTime;
+
+    public static void jobsError(String key) {
+        S2C.JobData d = jobs;
+        jobs = d == null ? new S2C.JobData(List.of(), false, 3, balance, key, "", false)
+                : new S2C.JobData(d.jobs(), d.admin(), d.answerDays(), d.balance(), key, "", false);
+        jobsTime = System.currentTimeMillis();
+    }
+
+    /** Blockgram likes, comments and followers you have not seen yet. */
+    public static int gramNews;
+
     public static List<Long> photos = List.of();
     public static long justTakenPhoto;
     public static List<S2C.VideoEntry> videos = List.of();
@@ -111,6 +125,8 @@ public final class ClientPhoneState {
         navigationTarget = 0;
         listings = List.of();
         marketStatusKey = "";
+        jobs = null;
+        gramNews = 0;
         photos = List.of();
         justTakenPhoto = 0;
         storageHubs = null;

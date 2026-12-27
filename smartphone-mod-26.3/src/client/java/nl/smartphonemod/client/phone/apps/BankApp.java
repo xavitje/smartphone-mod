@@ -111,6 +111,7 @@ public class BankApp extends PhoneApp {
             case "DEPOSIT", "WITHDRAW", "REFUND" -> "▣";
             case "INTEREST" -> "%";
             case "MARKET" -> "⌂";
+            case "JOB_HOLD", "JOB_PAY", "JOB_REFUND" -> "✔";
             case "STANDING" -> "↻";
             case "ADMIN" -> "★";
             default -> tx.counterparty().isEmpty() ? "?" : tx.counterparty().substring(0, 1).toUpperCase();
@@ -129,6 +130,9 @@ public class BankApp extends PhoneApp {
             case "REFUND" -> Component.translatable("smartphone.bank.tx.refund");
             case "INTEREST" -> Component.translatable("smartphone.bank.tx.interest");
             case "ADMIN" -> Component.translatable("smartphone.bank.tx.admin");
+            case "JOB_HOLD" -> Component.translatable("smartphone.bank.tx.job_hold");
+            case "JOB_PAY" -> Component.translatable("smartphone.bank.tx.job_pay");
+            case "JOB_REFUND" -> Component.translatable("smartphone.bank.tx.job_refund");
             case "MARKET" -> Component.translatable(tx.amount() >= 0 ? "smartphone.bank.tx.market_sold" : "smartphone.bank.tx.market_bought");
             case "REQUEST" -> Component.translatable(tx.amount() >= 0 ? "smartphone.bank.tx.request_from" : "smartphone.bank.tx.request_to", tx.counterparty());
             case "STANDING" -> Component.translatable(tx.amount() >= 0 ? "smartphone.bank.tx.order_from" : "smartphone.bank.tx.order_to", tx.counterparty());

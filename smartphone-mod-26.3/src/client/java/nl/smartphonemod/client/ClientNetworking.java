@@ -237,6 +237,26 @@ public final class ClientNetworking {
             nl.smartphonemod.client.phone.apps.BlockgramApp.receive(p);
             update(PhoneScreen.Update.GRAM);
         });
+        ClientPlayNetworking.registerGlobalReceiver(S2C.GramActivity.ID, (p, ctx) -> {
+            nl.smartphonemod.client.phone.apps.BlockgramApp.receive(p);
+            ClientPhoneState.gramNews = 0;
+            update(PhoneScreen.Update.GRAM);
+        });
+        ClientPlayNetworking.registerGlobalReceiver(S2C.GramNews.ID, (p, ctx) -> {
+            ClientPhoneState.gramNews = p.count();
+            if (p.login() && p.count() > 0) {
+                Notifications.post("blockgram", Component.translatable("smartphone.app.blockgram"),
+                        Component.translatable("smartphone.gram.notify.missed", p.count()), false, nl.smartphonemod.client.phone.apps.BlockgramApp.Activity::new);
+            }
+            update(PhoneScreen.Update.GRAM);
+        });
+        ClientPlayNetworking.registerGlobalReceiver(S2C.JobData.ID, (p, ctx) -> {
+            ClientPhoneState.jobs = p;
+            ClientPhoneState.jobsTime = System.currentTimeMillis();
+            ClientPhoneState.balance = p.balance();
+            ClientPhoneState.balanceKnown = true;
+            update(PhoneScreen.Update.JOBS);
+        });
         ClientPlayNetworking.registerGlobalReceiver(S2C.GramComments.ID, (p, ctx) -> {
             nl.smartphonemod.client.phone.apps.BlockgramApp.receive(p);
             update(PhoneScreen.Update.GRAM);
@@ -266,6 +286,9 @@ public final class ClientNetworking {
                     }
                     case "messages" -> ClientPlayNetworking.send(C2S.ContactsRequest.INSTANCE);
                     case "settings" -> ClientPlayNetworking.send(C2S.MapRequest.INSTANCE);
+                    case "jobs" -> {
+                        if (app.equals("jobs")) ClientPlayNetworking.send(C2S.JobList.INSTANCE);
+                    }
                     case "parkour" -> {
                         if (app.equals("parkour")) ClientPlayNetworking.send(C2S.ParkourRequest.INSTANCE);
                     }

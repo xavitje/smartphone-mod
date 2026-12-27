@@ -24,6 +24,7 @@ public class HomeApp extends PhoneApp {
     private static final List<AppDef> GRID = List.of(
             new AppDef("blockgram", "smartphone.app.blockgram", BlockgramApp::new),
             new AppDef("market", "smartphone.app.market", MarketApp::new),
+            new AppDef("jobs", "smartphone.app.jobs", JobsApp::new),
             new AppDef("photos", "smartphone.app.photos", () -> new PhotosApp(false)),
             new AppDef("calls", "smartphone.app.calls", CallsApp::new),
             new AppDef("clock", "smartphone.app.clock", ClockApp::new),
@@ -222,7 +223,8 @@ public class HomeApp extends PhoneApp {
 
     private UiKit.AppTile tile(AppDef def, boolean label) {
         int badge = "messages".equals(def.id()) ? ClientPhoneState.unread
-                : "bank".equals(def.id()) ? (int) ClientPhoneState.requests.stream().filter(r -> r.incoming()).count() : 0;
+                : "bank".equals(def.id()) ? (int) ClientPhoneState.requests.stream().filter(r -> r.incoming()).count()
+                : "blockgram".equals(def.id()) ? ClientPhoneState.gramNews : 0;
         return new UiKit.AppTile(tileW, icon(def.id()), Component.translatable(def.nameKey()), badge, icon, label,
                 () -> phone.open(def.factory().get()));
     }

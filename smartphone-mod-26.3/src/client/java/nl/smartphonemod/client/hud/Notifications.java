@@ -47,7 +47,7 @@ public final class Notifications {
 
     public static Identifier icon(String app) {
         return SmartphoneMod.id("textures/gui/app/" + switch (app) {
-            case "messages", "bank", "map", "market", "camera", "photos", "settings", "calculator", "clock", "emergency", "storage", "parkour", "cctv", "calls", "smarthome", "blockgram" -> app;
+            case "messages", "bank", "map", "market", "jobs", "camera", "photos", "settings", "calculator", "clock", "emergency", "storage", "parkour", "cctv", "calls", "smarthome", "blockgram" -> app;
             default -> "settings";
         } + ".png");
     }
@@ -81,7 +81,20 @@ public final class Notifications {
     }
 
     public static void post(S2C.Notify n) {
-        post(n.app(), n.title(), n.body(), "emergency".equals(n.app()));
+        post(n.app(), n.title(), n.body(), "emergency".equals(n.app()), link(n.link()));
+    }
+
+    /** What a tap opens, from the server's link ("post:12", "user:Name", "job:3"); null = the app itself. */
+    private static Supplier<nl.smartphonemod.client.phone.PhoneApp> link(String link) {
+        int colon = link.indexOf(':');
+        if (colon < 0) return null;
+        String id = link.substring(colon + 1);
+        return switch (link.substring(0, colon)) {
+            case "post" -> () -> new nl.smartphonemod.client.phone.apps.BlockgramApp(Long.parseLong(id));
+            case "user" -> () -> new nl.smartphonemod.client.phone.apps.BlockgramApp(id);
+            case "job" -> () -> new nl.smartphonemod.client.phone.apps.JobsApp.Detail(Long.parseLong(id));
+            default -> null;
+        };
     }
 
     private static void play(SoundEvent sound, float volume) {

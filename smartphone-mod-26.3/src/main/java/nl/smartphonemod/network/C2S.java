@@ -716,4 +716,38 @@ public final class C2S {
                 ByteBufCodecs.stringUtf8(400), GramBio::bio, GramBio::new);
         @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }
+
+    /** Your Blockgram activity (also marks it as seen). */
+    public record GramActivity() implements CustomPacketPayload {
+        public static final GramActivity INSTANCE = new GramActivity();
+        public static final Type<GramActivity> ID = typeOf("gram_activity_request");
+        public static final StreamCodec<RegistryFriendlyByteBuf, GramActivity> CODEC = StreamCodec.unit(INSTANCE);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    // ------------------------------------------------------------------ jobs
+
+    public record JobList() implements CustomPacketPayload {
+        public static final JobList INSTANCE = new JobList();
+        public static final Type<JobList> ID = typeOf("job_list");
+        public static final StreamCodec<RegistryFriendlyByteBuf, JobList> CODEC = StreamCodec.unit(INSTANCE);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** {@code here}: add the place where you stand, so the other player can navigate to it. */
+    public record JobCreate(String title, String body, long reward, boolean here) implements CustomPacketPayload {
+        public static final Type<JobCreate> ID = typeOf("job_create");
+        public static final StreamCodec<RegistryFriendlyByteBuf, JobCreate> CODEC = StreamCodec.composite(
+                ByteBufCodecs.stringUtf8(40), JobCreate::title, ByteBufCodecs.stringUtf8(200), JobCreate::body,
+                ByteBufCodecs.VAR_LONG, JobCreate::reward, ByteBufCodecs.BOOL, JobCreate::here, JobCreate::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** {@code action}: see JobService. */
+    public record JobAction(long id, int action) implements CustomPacketPayload {
+        public static final Type<JobAction> ID = typeOf("job_action");
+        public static final StreamCodec<RegistryFriendlyByteBuf, JobAction> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_LONG, JobAction::id, ByteBufCodecs.VAR_INT, JobAction::action, JobAction::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
 }

@@ -176,7 +176,7 @@ public final class BlockgramService {
         PhoneServer.then(PhoneServer.db().transaction(c -> {
             S2C.GramEntry post = post(c, postId, me, admin);
             if (post == null) return new Object[]{new S2C.GramComments(postId, Optional.empty(), List.of()), null};
-            UUID notify = null;
+            Told notify = null;
             if (!clean.isEmpty()) {
                 try (PreparedStatement ps = c.prepareStatement("INSERT INTO post_comments(post_id, uuid, text, ts) VALUES (?,?,?,?)")) {
                     ps.setLong(1, postId);
@@ -185,7 +185,7 @@ public final class BlockgramService {
                     ps.setLong(4, System.currentTimeMillis());
                     ps.executeUpdate();
                 }
-                notify = ownerOf(c, postId);
+                notify = tell(c, ownerOf(c, postId), me, COMMENT, postId, lastId(c));
                 post = post(c, postId, me, admin);
             }
             boolean ownsPost = post.canDelete(); // the post's owner or an admin may remove any comment under it
@@ -202,10 +202,7 @@ public final class BlockgramService {
             return new Object[]{new S2C.GramComments(postId, Optional.of(post), list), notify};
         }), player, (p, r) -> {
             ServerPlayNetworking.send(p, (S2C.GramComments) r[0]);
-            if (r[1] instanceof UUID owner && !owner.equals(me)) {
-                PhoneServer.notify(owner, "blockgram", Component.translatable("smartphone.gram.notify.comment", myName),
-                        Component.literal(clean));
-            }
+            if (r[1] instanceof Told t) t.send(Component.translatable("smartphone.gram.notify.comment", myName), Component.literal(clean), "post:" + postId);
         });
     }
 
@@ -226,6 +223,81 @@ public final class BlockgramService {
                 return rs.next() ? UUID.fromString(rs.getString(1)) : null;
             }
         }
+    }
+
+    // ---------------------------------------------------------------- activity (who liked, commented, followed)
+
+    private static final int LIKE = 0, COMMENT = 1, FOLLOW = 2;
+
+    /** Someone to tell about a new activity, and how many they have not seen yet. */
+    private record Told(UUID owner, int news) {
+        void send(Component title, Component body, String link) {
+            PhoneServer.notify(owner, "blockgram", title, body, link);
+            ServerPlayer p = PhoneServer.online(owner);
+            if (p != null) ServerPlayNetworking.send(p, new S2C.GramNews(news, false));
+        }
+    }
+
+    /** Remembers an activity, also for players who are offline. Null when there is nothing new to tell (liked before, or yourself). */
+    private static Told tell(Connection c, UUID owner, UUID actor, int kind, long post, long comment) throws SQLException {
+        if (owner == null || owner.equals(actor)) return null;
+        try (PreparedStatement ps = c.prepareStatement(
+                "INSERT OR IGNORE INTO gram_activity(owner, actor, kind, post_id, comment_id, ts) VALUES (?,?,?,?,?,?)")) {
+            ps.setString(1, owner.toString());
+            ps.setString(2, actor.toString());
+            ps.setInt(3, kind);
+            ps.setLong(4, post);
+            ps.setLong(5, comment);
+            ps.setLong(6, System.currentTimeMillis());
+            if (ps.executeUpdate() == 0) return null;
+        }
+        return new Told(owner, news(c, owner));
+    }
+
+    private static long lastId(Connection c) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT last_insert_rowid()"); ResultSet rs = ps.executeQuery()) {
+            rs.next();
+            return rs.getLong(1);
+        }
+    }
+
+    /** Leaves out likes, comments and follows that were taken back. */
+    private static final String STILL_THERE = " " + """
+            AND CASE v.kind WHEN 0 THEN EXISTS (SELECT 1 FROM post_likes l WHERE l.post_id = v.post_id AND l.uuid = v.actor)
+                WHEN 1 THEN EXISTS (SELECT 1 FROM post_comments k WHERE k.id = v.comment_id)
+                ELSE EXISTS (SELECT 1 FROM follows f WHERE f.follower = v.actor AND f.followee = v.owner) END""";
+
+    private static int news(Connection c, UUID owner) throws SQLException {
+        return count(c, "SELECT COUNT(*) FROM gram_activity v WHERE v.owner = ? AND v.seen = 0" + STILL_THERE, owner.toString());
+    }
+
+    static void sendNews(ServerPlayer player, boolean login) {
+        PhoneServer.then(PhoneServer.db().submit(c -> news(c, player.getUUID())), player,
+                (p, n) -> ServerPlayNetworking.send(p, new S2C.GramNews(n, login)));
+    }
+
+    /** The last 50 activities; opening the list marks everything as seen. */
+    public static void activity(ServerPlayer player) {
+        if (!Cooldowns.tryUse(player.getUUID(), "gram_activity", 250)) return;
+        UUID me = player.getUUID();
+        PhoneServer.then(PhoneServer.db().transaction(c -> {
+            List<S2C.GramActivityEntry> list = new ArrayList<>();
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT v.kind, COALESCE(a.name, '?'), v.post_id, COALESCE(p.photo_id, 0), COALESCE(k.text, ''), v.ts, v.seen
+                    FROM gram_activity v LEFT JOIN accounts a ON a.uuid = v.actor LEFT JOIN posts p ON p.id = v.post_id
+                    LEFT JOIN post_comments k ON k.id = v.comment_id WHERE v.owner = ?""" + STILL_THERE + " ORDER BY v.id DESC LIMIT 50")) {
+                ps.setString(1, me.toString());
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) list.add(new S2C.GramActivityEntry(rs.getInt(1), rs.getString(2), rs.getLong(3), rs.getLong(4),
+                            rs.getString(5), rs.getLong(6), rs.getInt(7) == 0));
+                }
+            }
+            try (PreparedStatement ps = c.prepareStatement("UPDATE gram_activity SET seen = 1 WHERE owner = ? AND seen = 0")) {
+                ps.setString(1, me.toString());
+                ps.executeUpdate();
+            }
+            return new S2C.GramActivity(list);
+        }), player, ServerPlayNetworking::send);
     }
 
     // ---------------------------------------------------------------- writing
@@ -275,12 +347,9 @@ public final class BlockgramService {
                 ps.setString(2, me.toString());
                 added = ps.executeUpdate() > 0 && like;
             }
-            return added ? owner : null;
-        }), player, (p, owner) -> {
-            if (owner != null && !owner.equals(me)) {
-                PhoneServer.notify(owner, "blockgram", Component.translatable("smartphone.app.blockgram"),
-                        Component.translatable("smartphone.gram.notify.like", myName));
-            }
+            return added ? tell(c, owner, me, LIKE, postId, 0) : null;
+        }), player, (p, told) -> {
+            if (told != null) told.send(Component.translatable("smartphone.app.blockgram"), Component.translatable("smartphone.gram.notify.like", myName), "post:" + postId);
         });
     }
 
@@ -326,13 +395,9 @@ public final class BlockgramService {
                 ps.setString(2, target.toString());
                 added = ps.executeUpdate() > 0 && follow;
             }
-            return new Object[]{target, added};
-        }), player, (p, r) -> {
-            if (r == null) return;
-            if ((boolean) r[1]) {
-                PhoneServer.notify((UUID) r[0], "blockgram", Component.translatable("smartphone.app.blockgram"),
-                        Component.translatable("smartphone.gram.notify.follow", myName));
-            }
+            return added ? tell(c, target, me, FOLLOW, 0, 0) : null;
+        }), player, (p, told) -> {
+            if (told != null) told.send(Component.translatable("smartphone.app.blockgram"), Component.translatable("smartphone.gram.notify.follow", myName), "user:" + myName);
             feed(p, 2, name, 0);
         });
     }
@@ -361,7 +426,7 @@ public final class BlockgramService {
 
     private static void deletePost(Connection c, long id) throws SQLException {
         for (String sql : new String[]{"DELETE FROM post_likes WHERE post_id = ?", "DELETE FROM post_comments WHERE post_id = ?",
-                "DELETE FROM posts WHERE id = ?"}) {
+                "DELETE FROM gram_activity WHERE post_id = ?",                 "DELETE FROM posts WHERE id = ?"}) {
             try (PreparedStatement ps = c.prepareStatement(sql)) {
                 ps.setLong(1, id);
                 ps.executeUpdate();

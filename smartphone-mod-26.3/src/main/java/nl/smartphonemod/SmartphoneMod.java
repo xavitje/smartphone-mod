@@ -67,6 +67,7 @@ public final class SmartphoneMod implements ModInitializer {
         ServerTickEvents.START_SERVER_TICK.register(s -> nl.smartphonemod.server.Perf.tick());
         ServerTickEvents.END_SERVER_TICK.register(nl.smartphonemod.server.Perf.timed("gps", GpsService::tick)::accept);
         ServerTickEvents.END_SERVER_TICK.register(nl.smartphonemod.server.Perf.timed("economy", EconomyService::tick)::accept);
+        ServerTickEvents.END_SERVER_TICK.register(nl.smartphonemod.server.JobService::tick);
         ServerTickEvents.END_SERVER_TICK.register(nl.smartphonemod.server.BackupService::tick);
         CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> {
             AdminCommands.register(dispatcher);

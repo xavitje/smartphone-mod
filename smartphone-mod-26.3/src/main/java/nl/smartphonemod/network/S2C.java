@@ -64,13 +64,19 @@ public final class S2C {
     }
 
     /** A notification for the corner pop-up (and the phone's banner). {@code app} picks the icon. */
-    public record Notify(String app, Component title, Component body) implements CustomPacketPayload {
+    public record Notify(String app, Component title, Component body, String link) implements CustomPacketPayload {
         public static final Type<Notify> ID = typeOf("notify");
         public static final StreamCodec<RegistryFriendlyByteBuf, Notify> CODEC = StreamCodec.composite(
                 STR, Notify::app,
                 ComponentSerialization.TRUSTED_STREAM_CODEC, Notify::title,
                 ComponentSerialization.TRUSTED_STREAM_CODEC, Notify::body,
+                STR, Notify::link,
                 Notify::new);
+
+        public Notify(String app, Component title, Component body) {
+            this(app, title, body, "");
+        }
+
         @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }
 
@@ -733,6 +739,51 @@ public final class S2C {
         public static final StreamCodec<RegistryFriendlyByteBuf, GramComments> CODEC = StreamCodec.composite(
                 ByteBufCodecs.VAR_LONG, GramComments::id, ByteBufCodecs.optional(GramEntry.CODEC), GramComments::post,
                 GramCommentEntry.CODEC.apply(ByteBufCodecs.list(200)), GramComments::comments, GramComments::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Kind: 0 like, 1 comment, 2 follow. */
+    public record GramActivityEntry(int kind, String name, long post, long photo, String text, long time, boolean fresh) {
+        public static final StreamCodec<RegistryFriendlyByteBuf, GramActivityEntry> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, GramActivityEntry::kind, STR, GramActivityEntry::name, ByteBufCodecs.VAR_LONG, GramActivityEntry::post,
+                ByteBufCodecs.VAR_LONG, GramActivityEntry::photo, STR, GramActivityEntry::text, ByteBufCodecs.VAR_LONG, GramActivityEntry::time,
+                ByteBufCodecs.BOOL, GramActivityEntry::fresh, GramActivityEntry::new);
+    }
+
+    public record GramActivity(List<GramActivityEntry> list) implements CustomPacketPayload {
+        public static final Type<GramActivity> ID = typeOf("gram_activity");
+        public static final StreamCodec<RegistryFriendlyByteBuf, GramActivity> CODEC = StreamCodec.composite(
+                GramActivityEntry.CODEC.apply(ByteBufCodecs.list(50)), GramActivity::list, GramActivity::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** How many Blockgram activities you have not seen yet ({@code login}: also announce them). */
+    public record GramNews(int count, boolean login) implements CustomPacketPayload {
+        public static final Type<GramNews> ID = typeOf("gram_news");
+        public static final StreamCodec<RegistryFriendlyByteBuf, GramNews> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, GramNews::count, ByteBufCodecs.BOOL, GramNews::login, GramNews::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    // ------------------------------------------------------------------ jobs
+
+    /** {@code status}: see JobService. {@code dimension} is empty when the job has no place. */
+    public record JobEntry(long id, String title, String body, long reward, int status, String owner, String worker,
+                           boolean mine, boolean working, long changed, String dimension, net.minecraft.core.BlockPos pos) {
+        public static final StreamCodec<RegistryFriendlyByteBuf, JobEntry> CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_LONG, JobEntry::id, STR, JobEntry::title, STR, JobEntry::body, ByteBufCodecs.VAR_LONG, JobEntry::reward,
+                ByteBufCodecs.VAR_INT, JobEntry::status, STR, JobEntry::owner, STR, JobEntry::worker, ByteBufCodecs.BOOL, JobEntry::mine,
+                ByteBufCodecs.BOOL, JobEntry::working, ByteBufCodecs.VAR_LONG, JobEntry::changed, STR, JobEntry::dimension,
+                net.minecraft.core.BlockPos.STREAM_CODEC, JobEntry::pos, JobEntry::new);
+    }
+
+    public record JobData(List<JobEntry> jobs, boolean admin, int answerDays, long balance, String statusKey, String statusArg, boolean ok)
+            implements CustomPacketPayload {
+        public static final Type<JobData> ID = typeOf("job_data");
+        public static final StreamCodec<RegistryFriendlyByteBuf, JobData> CODEC = StreamCodec.composite(
+                JobEntry.CODEC.apply(ByteBufCodecs.list(200)), JobData::jobs, ByteBufCodecs.BOOL, JobData::admin,
+                ByteBufCodecs.VAR_INT, JobData::answerDays, ByteBufCodecs.VAR_LONG, JobData::balance,
+                STR, JobData::statusKey, STR, JobData::statusArg, ByteBufCodecs.BOOL, JobData::ok, JobData::new);
         @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }
 }

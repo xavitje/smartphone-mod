@@ -111,8 +111,13 @@ public final class PhoneServer {
 
     /** Sends a pop-up notification to a player if they are online. */
     public static void notify(UUID uuid, String app, Component title, Component body) {
+        notify(uuid, app, title, body, "");
+    }
+
+    /** {@code link}: what a tap opens inside the app ("post:12", "user:Name", "job:3"; empty = the app itself). */
+    public static void notify(UUID uuid, String app, Component title, Component body, String link) {
         ServerPlayer player = online(uuid);
-        if (player != null) ServerPlayNetworking.send(player, new S2C.Notify(app, title, body));
+        if (player != null) ServerPlayNetworking.send(player, new S2C.Notify(app, title, body, link));
     }
 
     static void sendUnread(ServerPlayer player, boolean onLogin) {
@@ -135,6 +140,8 @@ public final class PhoneServer {
                     sendUnread(p, true);
                     BankService.announceOpenRequests(p);
                     MarketService.deliverPending(p);
+                    JobService.announceWaiting(p);
+                    BlockgramService.sendNews(p, true);
                 });
     }
 

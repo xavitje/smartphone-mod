@@ -73,6 +73,15 @@ public final class SmartphoneConfig {
     /** Largest price allowed for one listing. */
     public long maxListingPrice = 1_000_000;
 
+    /** Maximum number of unfinished jobs per player in the Jobs app. */
+    public int maxJobsPerPlayer = 5;
+
+    /**
+     * Real days. A finished job is paid automatically when its owner gives no answer for this long, and an owner can
+     * take back a job from someone who did nothing with it for this long.
+     */
+    public int jobAnswerDays = 3;
+
     // ---------------------------------------------------------------- social
 
     /** Maximum members in a group chat (including the creator). */
@@ -254,6 +263,8 @@ public final class SmartphoneConfig {
         interestMaxBalance = Math.max(0, interestMaxBalance);
         maxListingsPerPlayer = Math.max(1, maxListingsPerPlayer);
         maxListingPrice = Math.max(1, maxListingPrice);
+        maxJobsPerPlayer = Math.max(1, Math.min(maxJobsPerPlayer, 100));
+        jobAnswerDays = Math.max(1, Math.min(jobAnswerDays, 365));
         maxGroupMembers = Math.max(2, Math.min(maxGroupMembers, 100));
         maxWaypoints = Math.max(1, Math.min(maxWaypoints, 200));
         maxPhotosPerPlayer = Math.max(1, Math.min(maxPhotosPerPlayer, 500));
