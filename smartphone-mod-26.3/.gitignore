@@ -7,3 +7,4 @@ run/
 .vscode/
 bin/
 run-server/
+logs/

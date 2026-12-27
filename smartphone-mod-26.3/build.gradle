@@ -119,3 +119,7 @@ tasks.register('jobCheck', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'nl.smartphonemod.server.JobCheck'
 }
+
+// src/test only holds that self-check, no JUnit tests: "build" runs it instead.
+tasks.named('test') { enabled = false }
+tasks.named('check') { dependsOn 'jobCheck' }
