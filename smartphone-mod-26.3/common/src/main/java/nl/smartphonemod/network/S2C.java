@@ -786,4 +786,20 @@ public final class S2C {
                 STR, JobData::statusKey, STR, JobData::statusArg, ByteBufCodecs.BOOL, JobData::ok, JobData::new);
         @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }
+
+    /** Sent right before the ATM opens: which items it takes and what they are worth, so the client never trusts its own config. */
+    public record AtmOpening(java.util.List<nl.smartphonemod.screen.CurrencyEntry> currency) implements CustomPacketPayload {
+        public static final Type<AtmOpening> ID = typeOf("atm_opening");
+        public static final StreamCodec<RegistryFriendlyByteBuf, AtmOpening> CODEC =
+                nl.smartphonemod.screen.CurrencyEntry.LIST_CODEC.map(AtmOpening::new, AtmOpening::currency).cast();
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
+
+    /** Sent right before a Storage Hub opens. */
+    public record StorageOpening(nl.smartphonemod.storage.StorageMenu.OpenData data) implements CustomPacketPayload {
+        public static final Type<StorageOpening> ID = typeOf("storage_opening");
+        public static final StreamCodec<RegistryFriendlyByteBuf, StorageOpening> CODEC =
+                nl.smartphonemod.storage.StorageMenu.OpenData.CODEC.map(StorageOpening::new, StorageOpening::data).cast();
+        @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    }
 }

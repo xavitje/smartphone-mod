@@ -3,23 +3,28 @@ package nl.smartphonemod.registry;
 import nl.smartphonemod.SmartphoneMod;
 import nl.smartphonemod.screen.AtmMenu;
 import nl.smartphonemod.screen.CurrencyEntry;
-import nl.smartphonemod.platform.Platform;
+import nl.smartphonemod.storage.StorageMenu;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
 
 import java.util.List;
 
+/**
+ * Menus that need extra data from the server get it in a packet of our own, sent right before the menu opens
+ * (S2C.AtmOpening and S2C.StorageOpening). Both loaders have something for this, but they differ and NeoForge renames it.
+ */
 public final class ModMenus {
-    /** The opening data is the server's currency table, so the client never trusts its own config. */
-    public static final MenuType<AtmMenu> ATM = Registry.register(BuiltInRegistries.MENU,
-            SmartphoneMod.id("atm"),
-            Platform.get().<AtmMenu, List<CurrencyEntry>>menuType(AtmMenu::new, CurrencyEntry.LIST_CODEC));
+    /** Client side: what the server sent for the menu that is about to open. */
+    public static List<CurrencyEntry> atmOpening = List.of();
+    public static StorageMenu.OpenData storageOpening;
 
-    public static final MenuType<nl.smartphonemod.storage.StorageMenu> STORAGE = Registry.register(BuiltInRegistries.MENU,
-            SmartphoneMod.id("storage"),
-            Platform.get().<nl.smartphonemod.storage.StorageMenu, nl.smartphonemod.storage.StorageMenu.OpenData>menuType(
-                    nl.smartphonemod.storage.StorageMenu::new, nl.smartphonemod.storage.StorageMenu.OpenData.CODEC));
+    public static final MenuType<AtmMenu> ATM = Registry.register(BuiltInRegistries.MENU, SmartphoneMod.id("atm"),
+            new MenuType<>((id, inventory) -> new AtmMenu(id, inventory, atmOpening), FeatureFlags.DEFAULT_FLAGS));
+
+    public static final MenuType<StorageMenu> STORAGE = Registry.register(BuiltInRegistries.MENU, SmartphoneMod.id("storage"),
+            new MenuType<>((id, inventory) -> new StorageMenu(id, inventory, storageOpening), FeatureFlags.DEFAULT_FLAGS));
 
     private ModMenus() {}
 

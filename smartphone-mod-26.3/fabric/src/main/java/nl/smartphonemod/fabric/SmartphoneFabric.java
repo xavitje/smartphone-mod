@@ -2,7 +2,6 @@ package nl.smartphonemod.fabric;
 
 import nl.smartphonemod.SmartphoneMod;
 import nl.smartphonemod.network.Protocol;
-import nl.smartphonemod.platform.DataMenuProvider;
 import nl.smartphonemod.platform.Events;
 import nl.smartphonemod.platform.Net;
 import nl.smartphonemod.platform.Platform;
@@ -19,8 +18,6 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
-import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
-import net.fabricmc.fabric.api.menu.v1.ExtendedMenuType;
 import net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
@@ -31,17 +28,11 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.permission.v1.PermissionContextOwner;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.CreativeModeTabs;
 
 import java.lang.reflect.Method;
@@ -127,31 +118,6 @@ public final class SmartphoneFabric implements ModInitializer, Platform {
     @Override
     public Collection<ServerPlayer> watching(ServerPlayer player) {
         return PlayerLookup.tracking(player);
-    }
-
-    @Override
-    public <M extends AbstractContainerMenu, D> MenuType<M> menuType(MenuFactory<M, D> factory, StreamCodec<? super RegistryFriendlyByteBuf, D> codec) {
-        return new ExtendedMenuType<M, D>(factory::create, codec);
-    }
-
-    @Override
-    public <D> void openMenu(ServerPlayer player, DataMenuProvider<D> provider, StreamCodec<? super RegistryFriendlyByteBuf, D> codec) {
-        player.openMenu(new ExtendedMenuProvider<D>() {
-            @Override
-            public D getScreenOpeningData(ServerPlayer p) {
-                return provider.getScreenOpeningData(p);
-            }
-
-            @Override
-            public Component getDisplayName() {
-                return provider.getDisplayName();
-            }
-
-            @Override
-            public AbstractContainerMenu createMenu(int id, Inventory inventory, Player p) {
-                return provider.createMenu(id, inventory, p);
-            }
-        });
     }
 
     private Method lucko;

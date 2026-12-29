@@ -3,14 +3,10 @@ package nl.smartphonemod.client.platform;
 import nl.smartphonemod.platform.Event;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Consumer;
 
 /** The client side of {@link nl.smartphonemod.platform.Platform}: what the client asks of its loader, and what the loader tells it. */
@@ -22,8 +18,6 @@ public interface ClientPlatform {
     Event<Consumer<Minecraft>> DISCONNECT = new Event<>();
     /** The world is drawn, the HUD is not. */
     Event<Runnable> LEVEL_RENDERED = new Event<>();
-    /** Drawn on top of the HUD, in this order. */
-    Map<Identifier, Consumer<GuiGraphicsExtractor>> HUD = new LinkedHashMap<>();
     List<KeyMapping> KEYS = new ArrayList<>();
 
     final class Holder {

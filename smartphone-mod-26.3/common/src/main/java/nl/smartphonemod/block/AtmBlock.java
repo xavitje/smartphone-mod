@@ -140,7 +140,8 @@ public class AtmBlock extends BaseEntityBlock {
                 level.setBlock(up, state.setValue(HALF, DoubleBlockHalf.UPPER), Block.UPDATE_ALL);
             }
             if (level.getBlockEntity(pos) instanceof AtmBlockEntity atm && player instanceof ServerPlayer serverPlayer) {
-                nl.smartphonemod.platform.Platform.get().openMenu(serverPlayer, atm, nl.smartphonemod.screen.CurrencyEntry.LIST_CODEC);
+                nl.smartphonemod.platform.Net.send(serverPlayer, new nl.smartphonemod.network.S2C.AtmOpening(nl.smartphonemod.screen.CurrencyEntry.fromConfig()));
+                serverPlayer.openMenu(atm);
                 BankService.sendBankData(serverPlayer, "", "", true); // the screen shows the live balance
             }
         }

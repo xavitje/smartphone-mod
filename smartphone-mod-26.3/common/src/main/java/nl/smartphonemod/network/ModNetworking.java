@@ -118,6 +118,8 @@ public final class ModNetworking {
         s2c.registerLarge(S2C.PhotoData.ID, S2C.PhotoData.CODEC, C2S.MAX_PHOTO_BYTES + 64);
         s2c.register(S2C.GalleryData.ID, S2C.GalleryData.CODEC);
         s2c.register(S2C.EmergencyAlert.ID, S2C.EmergencyAlert.CODEC);
+        s2c.register(S2C.AtmOpening.ID, S2C.AtmOpening.CODEC);
+        s2c.register(S2C.StorageOpening.ID, S2C.StorageOpening.CODEC);
         s2c.registerLarge(S2C.StorageContents.ID, S2C.StorageContents.CODEC, 8 * 1024 * 1024);
         s2c.register(S2C.StorageHubs.ID, S2C.StorageHubs.CODEC);
         s2c.register(S2C.ParkourCourses.ID, S2C.ParkourCourses.CODEC);

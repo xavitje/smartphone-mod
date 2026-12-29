@@ -29,6 +29,8 @@ public final class ClientNetworking {
             nl.smartphonemod.client.worldmap.WorldStructures.clear();
         }));
 
+        Net.onClient(S2C.AtmOpening.ID, p -> nl.smartphonemod.registry.ModMenus.atmOpening = p.currency());
+        Net.onClient(S2C.StorageOpening.ID, p -> nl.smartphonemod.registry.ModMenus.storageOpening = p.data());
         Net.onClient(S2C.ServerInfo.ID, p -> ClientPhoneState.serverInfo = p);
         Net.onClient(S2C.PhoneUse.ID, p -> {
             if (p.state() == 0) ClientPhoneState.phoneUse.remove(p.entityId());

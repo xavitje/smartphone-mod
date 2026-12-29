@@ -178,6 +178,7 @@ public final class ParkourService {
                     : hit.getBlockPos().relative(hit.getDirection());
             if (placing && isProtected(level, target)) {
                 sp.sendOverlayMessage(Component.translatableWithFallback("smartphone.parkour.protected", "Dit parcours is beschermd: hier kun je niet bouwen of breken.").withStyle(ChatFormatting.RED));
+                sp.inventoryMenu.sendAllDataToRemote(); // the client already took the block out of the hand
                 return net.minecraft.world.InteractionResult.FAIL;
             }
             return net.minecraft.world.InteractionResult.PASS;
@@ -186,6 +187,7 @@ public final class ParkourService {
             if (!(player instanceof ServerPlayer sp) || canBuild(sp)) return net.minecraft.world.InteractionResult.PASS;
             if (player.getItemInHand(hand).getItem() instanceof net.minecraft.world.item.BucketItem && isProtected(level, sp.blockPosition())) {
                 sp.sendOverlayMessage(Component.translatableWithFallback("smartphone.parkour.protected", "Dit parcours is beschermd: hier kun je niet bouwen of breken.").withStyle(ChatFormatting.RED));
+                sp.inventoryMenu.sendAllDataToRemote(); // the client already took the block out of the hand
                 return net.minecraft.world.InteractionResult.FAIL;
             }
             return net.minecraft.world.InteractionResult.PASS;

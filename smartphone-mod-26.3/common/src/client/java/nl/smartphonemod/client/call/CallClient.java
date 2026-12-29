@@ -376,8 +376,6 @@ public final class CallClient {
 
     // ------------------------------------------------------------------ HUD (phone put away)
 
-    public static final Identifier HUD_ID = SmartphoneMod.id("call");
-
     public static void render(GuiGraphicsExtractor g) {
         DeltaTracker delta = g.deltaTracker();
         Minecraft mc = Minecraft.getInstance();

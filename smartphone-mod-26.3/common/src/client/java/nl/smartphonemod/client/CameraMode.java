@@ -1,6 +1,5 @@
 package nl.smartphonemod.client;
 
-import nl.smartphonemod.SmartphoneMod;
 import nl.smartphonemod.client.phone.PhoneScreen;
 import nl.smartphonemod.client.phone.apps.PhotosApp;
 import nl.smartphonemod.client.ui.UiKit;
@@ -14,7 +13,6 @@ import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.DyedItemColor;
 
@@ -24,7 +22,6 @@ import net.minecraft.world.item.component.DyedItemColor;
  * right click / Esc / the phone key go back to the phone.
  */
 public final class CameraMode {
-    public static final Identifier HUD_ID = SmartphoneMod.id("camera_viewfinder");
     private static final float MIN_ZOOM = 1f, MAX_ZOOM = 8f;
 
     private static boolean active;

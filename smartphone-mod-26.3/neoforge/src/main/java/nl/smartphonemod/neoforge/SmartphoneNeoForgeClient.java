@@ -8,7 +8,6 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
@@ -25,7 +24,6 @@ final class SmartphoneNeoForgeClient implements ClientPlatform {
             if (e.getRegistryKey().equals(ClientRegistries.MENU_SCREEN)) SmartphoneClient.registerContent();
         });
         bus.addListener(RegisterKeyMappingsEvent.class, e -> ClientPlatform.KEYS.forEach(e::register));
-        bus.addListener(RegisterGuiLayersEvent.class, e -> ClientPlatform.HUD.forEach((id, draw) -> e.registerAboveAll(id, draw::accept)));
 
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Pre.class, e -> ClientPlatform.TICK_START.fire(l -> l.accept(Minecraft.getInstance())));
         NeoForge.EVENT_BUS.addListener(ClientTickEvent.Post.class, e -> ClientPlatform.TICK.fire(l -> l.accept(Minecraft.getInstance())));

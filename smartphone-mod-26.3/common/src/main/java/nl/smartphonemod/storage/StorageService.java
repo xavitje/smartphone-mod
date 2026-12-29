@@ -1,6 +1,5 @@
 package nl.smartphonemod.storage;
 
-import nl.smartphonemod.platform.Platform;
 import nl.smartphonemod.platform.Events;
 import nl.smartphonemod.SmartphoneMod;
 import nl.smartphonemod.config.SmartphoneConfig;
@@ -141,7 +140,7 @@ public final class StorageService {
         }
         if (hub.getLevel() instanceof ServerLevel level) upsert(level, hub);
         if (!cfg().storageHubPrivate) {
-            Platform.get().openMenu(player, hub, StorageMenu.OpenData.CODEC);
+            hub.open(player);
             return;
         }
         checkAccess(player, hub.owner(), ok -> {
@@ -149,7 +148,7 @@ public final class StorageService {
                 say(player, "smartphone.storage.no_access", ChatFormatting.RED, hub.ownerName());
                 return;
             }
-            if (!hub.isRemoved() && player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(hub.getBlockPos())) <= 64.0) Platform.get().openMenu(player, hub, StorageMenu.OpenData.CODEC);
+            if (!hub.isRemoved() && player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(hub.getBlockPos())) <= 64.0) hub.open(player);
         });
     }
 

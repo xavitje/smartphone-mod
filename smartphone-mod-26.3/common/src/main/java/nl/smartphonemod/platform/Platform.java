@@ -1,12 +1,7 @@
 package nl.smartphonemod.platform;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.MenuType;
 
 import java.nio.file.Path;
 import java.util.Collection;
@@ -44,14 +39,4 @@ public interface Platform {
 
     /** A permission mod's answer for a node such as "smartphone.cctv.view"; operators have it by default. */
     boolean hasPermission(ServerPlayer player, String node);
-
-    /** A menu whose screen gets extra data from the server; the block entity implements {@link DataMenuProvider}. */
-    <M extends AbstractContainerMenu, D> MenuType<M> menuType(MenuFactory<M, D> factory, StreamCodec<? super RegistryFriendlyByteBuf, D> codec);
-
-    <D> void openMenu(ServerPlayer player, DataMenuProvider<D> provider, StreamCodec<? super RegistryFriendlyByteBuf, D> codec);
-
-    @FunctionalInterface
-    interface MenuFactory<M extends AbstractContainerMenu, D> {
-        M create(int id, Inventory inventory, D data);
-    }
 }

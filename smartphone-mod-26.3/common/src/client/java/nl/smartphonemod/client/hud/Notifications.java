@@ -29,7 +29,6 @@ import java.util.function.Supplier;
  * the unread badge and the waypoint compass, all drawn on the HUD.
  */
 public final class Notifications {
-    public static final Identifier HUD_ID = SmartphoneMod.id("phone_hud");
     private static final long SHOW_MS = 4500, SLIDE_MS = 250;
     private static final int WIDTH = 150;
 

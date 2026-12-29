@@ -36,12 +36,6 @@ public final class SmartphoneClient {
         nl.smartphonemod.client.call.CallClient.init();
         PhoneKeys.register();
         nl.smartphonemod.board.NoticeBoardBlock.openScreen = nl.smartphonemod.client.block.NoticeBoardScreen::open;
-        ClientPlatform.HUD.put(nl.smartphonemod.SmartphoneMod.id("pinned_notes"), nl.smartphonemod.client.notes.NotesHud::render);
-        ClientPlatform.HUD.put(CameraMode.HUD_ID, CameraMode::render);
-        ClientPlatform.HUD.put(Notifications.HUD_ID, Notifications::render);
-        ClientPlatform.HUD.put(nl.smartphonemod.client.call.CallClient.HUD_ID, nl.smartphonemod.client.call.CallClient::render);
-        ClientPlatform.HUD.put(nl.smartphonemod.SmartphoneMod.id("walk_mode"), WalkMode::render);
-        ClientPlatform.HUD.put(nl.smartphonemod.SmartphoneMod.id("flash"), PhoneWorld::render);
         ClientPlatform.TICK_START.register(PhoneKeys::claimKey);
         ClientPlatform.TICK.register(mc -> {
             CameraCapture.tick(mc);

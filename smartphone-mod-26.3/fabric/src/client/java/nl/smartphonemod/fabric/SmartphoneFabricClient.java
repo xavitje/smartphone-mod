@@ -10,7 +10,6 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientConfigurationNetworking;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
@@ -22,7 +21,6 @@ public final class SmartphoneFabricClient implements ClientModInitializer, Clien
         SmartphoneClient.init();
 
         ClientPlatform.KEYS.forEach(KeyMappingHelper::registerKeyMapping);
-        ClientPlatform.HUD.forEach((id, draw) -> HudElementRegistry.addLast(id, draw::accept));
         ClientTickEvents.START_CLIENT_TICK.register(mc -> ClientPlatform.TICK_START.fire(l -> l.accept(mc)));
         ClientTickEvents.END_CLIENT_TICK.register(mc -> ClientPlatform.TICK.fire(l -> l.accept(mc)));
         LevelRenderEvents.END_MAIN.register(ctx -> ClientPlatform.LEVEL_RENDERED.fire(Runnable::run));

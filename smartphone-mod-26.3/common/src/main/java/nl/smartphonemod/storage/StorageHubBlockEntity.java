@@ -1,10 +1,9 @@
 package nl.smartphonemod.storage;
 
-import nl.smartphonemod.platform.Platform;
 import com.mojang.serialization.Codec;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import nl.smartphonemod.registry.ModBlockEntities;
-import nl.smartphonemod.platform.DataMenuProvider;
+import net.minecraft.world.MenuProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.chat.Component;
@@ -25,7 +24,7 @@ import java.util.stream.LongStream;
  * The storage hub: remembers which containers are linked to it (as packed block positions in its own
  * dimension), who placed it and its name. The items themselves always stay in the linked containers.
  */
-public class StorageHubBlockEntity extends BlockEntity implements DataMenuProvider<StorageMenu.OpenData> {
+public class StorageHubBlockEntity extends BlockEntity implements MenuProvider {
     private final LongLinkedOpenHashSet links = new LongLinkedOpenHashSet();
     private UUID owner;
     private String ownerName = "";
@@ -219,7 +218,7 @@ public class StorageHubBlockEntity extends BlockEntity implements DataMenuProvid
         sync();
         openingRemote = true;
         try {
-            Platform.get().openMenu(player, this, StorageMenu.OpenData.CODEC);
+            open(player);
         } finally {
             openingRemote = false;
         }
@@ -233,11 +232,16 @@ public class StorageHubBlockEntity extends BlockEntity implements DataMenuProvid
     @Override
     public AbstractContainerMenu createMenu(int containerId, Inventory inventory, Player player) {
         if (!(level instanceof ServerLevel serverLevel)) return null;
-        return new StorageMenu(containerId, inventory, getScreenOpeningData((ServerPlayer) player), serverLevel);
+        return new StorageMenu(containerId, inventory, openingData(), serverLevel);
     }
 
-    @Override
-    public StorageMenu.OpenData getScreenOpeningData(ServerPlayer player) {
+    /** Opens the screen: first what the client needs to know, then the menu itself. */
+    public void open(ServerPlayer player) {
+        nl.smartphonemod.platform.Net.send(player, new nl.smartphonemod.network.S2C.StorageOpening(openingData()));
+        player.openMenu(this);
+    }
+
+    public StorageMenu.OpenData openingData() {
         return new StorageMenu.OpenData(worldPosition, openingRemote, displayName());
     }
 

@@ -3,7 +3,7 @@ package nl.smartphonemod.block;
 import nl.smartphonemod.registry.ModBlockEntities;
 import nl.smartphonemod.screen.AtmMenu;
 import nl.smartphonemod.screen.CurrencyEntry;
-import nl.smartphonemod.platform.DataMenuProvider;
+import net.minecraft.world.MenuProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -21,7 +21,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 import java.util.List;
 
 /** Holds the ATM's single deposit slot. Items never stay in it for more than a tick. */
-public class AtmBlockEntity extends BlockEntity implements DataMenuProvider<List<CurrencyEntry>> {
+public class AtmBlockEntity extends BlockEntity implements MenuProvider {
     private final SimpleContainer container = new SimpleContainer(1) {
         @Override
         public void setChanged() {
@@ -47,11 +47,6 @@ public class AtmBlockEntity extends BlockEntity implements DataMenuProvider<List
     public AbstractContainerMenu createMenu(int containerId, Inventory inventory, Player player) {
         return new AtmMenu(containerId, inventory, CurrencyEntry.fromConfig(), container,
                 ContainerLevelAccess.create(level, worldPosition));
-    }
-
-    @Override
-    public List<CurrencyEntry> getScreenOpeningData(ServerPlayer player) {
-        return CurrencyEntry.fromConfig();
     }
 
     @Override

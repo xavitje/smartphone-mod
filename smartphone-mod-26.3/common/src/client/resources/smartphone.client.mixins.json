@@ -12,7 +12,8 @@
     "FontMixin",
     "LivingEntityRendererMixin",
     "HumanoidModelMixin",
-    "AvatarRenderStateMixin"
+    "AvatarRenderStateMixin",
+    "HudMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -3,26 +3,17 @@ package nl.smartphonemod.neoforge;
 import nl.smartphonemod.SmartphoneMod;
 import nl.smartphonemod.cctv.CctvPerms;
 import nl.smartphonemod.network.Protocol;
-import nl.smartphonemod.platform.DataMenuProvider;
 import nl.smartphonemod.platform.Events;
 import nl.smartphonemod.platform.Net;
 import nl.smartphonemod.platform.Platform;
 import nl.smartphonemod.registry.ModBlocks;
 import nl.smartphonemod.registry.ModItems;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.MenuProvider;
-import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.level.Level;
 import net.neoforged.api.distmarker.Dist;
@@ -33,7 +24,6 @@ import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
@@ -184,30 +174,5 @@ public final class SmartphoneNeoForge implements Platform {
     @Override
     public boolean hasPermission(ServerPlayer player, String node) {
         return PermissionAPI.getPermission(player, permissions.get(node));
-    }
-
-    @Override
-    public <M extends AbstractContainerMenu, D> MenuType<M> menuType(MenuFactory<M, D> factory, StreamCodec<? super RegistryFriendlyByteBuf, D> codec) {
-        return IMenuTypeExtension.create((id, inventory, buf) -> factory.create(id, inventory, codec.decode(buf)));
-    }
-
-    @Override
-    public <D> void openMenu(ServerPlayer player, DataMenuProvider<D> provider, StreamCodec<? super RegistryFriendlyByteBuf, D> codec) {
-        player.openMenu(new MenuProvider() {
-            @Override
-            public Component getDisplayName() {
-                return provider.getDisplayName();
-            }
-
-            @Override
-            public AbstractContainerMenu createMenu(int id, Inventory inventory, Player p) {
-                return provider.createMenu(id, inventory, p);
-            }
-
-            @Override
-            public void writeClientSideData(AbstractContainerMenu menu, RegistryFriendlyByteBuf buf) {
-                codec.encode(buf, provider.getScreenOpeningData(player));
-            }
-        });
     }
 }
