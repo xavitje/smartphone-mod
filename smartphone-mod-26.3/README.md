@@ -1,4 +1,4 @@
-# Smartphone Plus (Fabric, Minecraft 26.4) – versie 2.14.0
+# Smartphone Plus (Fabric en NeoForge, Minecraft 26.4) – versie 2.15.0
 
 Een moderne in-game smartphone met veel apps en een pinautomaat die diamanten omzet in
 digitaal saldo. De server is altijd de enige autoriteit: de client toont gegevens en stuurt
@@ -6,8 +6,8 @@ verzoeken, maar bepaalt nooit uitkomsten.
 
 ## Installeren
 
-1. Zet Fabric Loader 0.19.5 of nieuwer en **Fabric API** (voor 26.4) in `mods/`.
-2. Zet `smartphone-2.14.0.jar` in `mods/`, zowel op de server als bij elke speler.
+1. Installeer **NeoForge** 26.4, of Fabric Loader 0.19.5 of nieuwer met **Fabric API** (voor 26.4) in `mods/`.
+2. Zet `smartphone-neoforge-2.15.0.jar` of `smartphone-fabric-2.15.0.jar` in `mods/`, zowel op de server als bij elke speler.
    SQLite zit al in de jar, dus verder hoeft er niets geïnstalleerd te worden.
    **Server en spelers moeten precies dezelfde versie hebben.** Heeft een speler een andere versie,
    dan weigert de server hem bij het inloggen. Hij krijgt dan een melding welke versie hij nodig heeft
@@ -466,10 +466,16 @@ De persoonlijke instellingen (achtergrond, geluid enzovoort) staan per speler in
 ## Bouwen
 
 ```
-./gradlew build          # jar in build/libs/
+./gradlew build          # jars in fabric/build/libs/ en neoforge/build/libs/
 ./gradlew runClient      # dev-client
 ./gradlew runServer      # dev-server
 ```
+
+**Opbouw:** alle code staat één keer in `common/` en komt in beide jars. `fabric/` en `neoforge/` bevatten alleen de
+opstartklassen. Wat per loader verschilt loopt via `nl.smartphonemod.platform` (`Platform`, `Events`, `Net`) en
+`nl.smartphonemod.client.platform.ClientPlatform`. Een nieuwe functie hoort dus in `common/`; importeer daar nooit iets
+van `net.fabricmc` of `net.neoforged`. Nieuwe blokken en items registreer je in `registry/`, nieuwe pakketten in `ModNetworking`
+(elke pakketnaam mag maar één keer voorkomen, ook niet in de andere richting).
 Vereist JDK 25.
 
 ## Projectindeling

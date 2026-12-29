@@ -7,6 +7,11 @@ on:
         type: choice
         options: [release, beta, alpha]
         default: release
+      only:
+        description: upload one loader only (after a failed upload)
+        type: choice
+        options: [all, Fabric, NeoForge]
+        default: all
       check_only:
         description: only check the token and version names, upload nothing
         type: boolean
@@ -29,3 +34,4 @@ jobs:
           CF_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
           RELEASE_TYPE: ${{ inputs.release_type }}
           CHECK_ONLY: ${{ inputs.check_only }}
+          ONLY: ${{ inputs.only }}

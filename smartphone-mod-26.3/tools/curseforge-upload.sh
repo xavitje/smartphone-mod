@@ -20,9 +20,10 @@ fi
 
 upload() { # jar, loader, relations-json
   local jar=$1 loader=$2 relations=$3
+  [ -z "${ONLY:-}" ] || [ "$ONLY" = all ] || [ "$ONLY" = "$loader" ] || { echo "skipping $loader"; return; }
   [ -f "$jar" ] || { echo "Missing $jar"; exit 1; }
   local meta
-  meta=$(jq -n --rawfile log "$CHANGELOG" --arg name "Smartphone Plus $VERSION" --arg type "${RELEASE_TYPE:-release}" \
+  meta=$(jq -n --rawfile log "$CHANGELOG" --arg name "Smartphone Plus $VERSION ($loader)" --arg type "${RELEASE_TYPE:-release}" \
     --arg loader "$loader" --arg mc "$MC" --argjson rel "$relations" \
     '{changelog: $log, changelogType: "markdown", displayName: $name, releaseType: $type,
       gameVersionNames: [$mc, $loader, "Client", "Server"]}
@@ -36,4 +37,5 @@ upload() { # jar, loader, relations-json
   echo "uploaded, file id $(echo "$out" | jq -r .id)"
 }
 
-upload "build/libs/smartphone-$VERSION.jar" Fabric '[{"slug": "fabric-api", "type": "requiredDependency"}]'
+upload "fabric/build/libs/smartphone-fabric-$VERSION.jar" Fabric '[{"slug": "fabric-api", "type": "requiredDependency"}]'
+upload "neoforge/build/libs/smartphone-neoforge-$VERSION.jar" NeoForge '[]'
