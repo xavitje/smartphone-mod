@@ -1,0 +1,59 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+base { archivesName = 'smartphone-fabric' }
+
+loom {
+    // Client code (screens, rendering) lives in common/src/client and is never loaded on a dedicated server.
+    // Fabric's build enforces that: main code that touches a client class does not compile here.
+    splitEnvironmentSourceSets()
+
+    mods {
+        smartphone {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.client
+        }
+    }
+}
+
+sourceSets {
+    main {
+        java.srcDir rootProject.file('common/src/main/java')
+        resources.srcDir rootProject.file('common/src/main/resources')
+    }
+    client {
+        java.srcDir rootProject.file('common/src/client/java')
+        resources.srcDir rootProject.file('common/src/client/resources')
+    }
+    test {
+        java.srcDir rootProject.file('common/src/test/java')
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+    compileOnly "de.maxhenkel.voicechat:voicechat-api:${voicechat_api_version}"
+
+    // Bundled inside the mod jar: server-side storage, and MP4 export of CCTV clips (pure Java H.264 encoder).
+    implementation include("org.xerial:sqlite-jdbc:${sqlite_version}")
+    implementation include("org.jcodec:jcodec:${jcodec_version}")
+}
+
+processResources {
+    def props = [version: project.version]
+    inputs.properties props
+    filesMatching('fabric.mod.json') { expand props }
+}
+
+// ./gradlew jobCheck: self-check for the money in the Jobs app
+tasks.register('jobCheck', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'nl.smartphonemod.server.JobCheck'
+}
+
+// common/src/test only holds that self-check, no JUnit tests: "build" runs it instead.
+tasks.named('test') { enabled = false }
+tasks.named('check') { dependsOn 'jobCheck' }

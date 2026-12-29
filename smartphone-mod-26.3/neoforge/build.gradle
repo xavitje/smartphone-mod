@@ -1,0 +1,41 @@
+plugins {
+    id 'net.neoforged.moddev' version "${moddev_version}"
+}
+
+base { archivesName = 'smartphone-neoforge' }
+
+sourceSets.main {
+    java.srcDir rootProject.file('common/src/main/java')
+    java.srcDir rootProject.file('common/src/client/java')
+    resources.srcDir rootProject.file('common/src/main/resources')
+    resources.srcDir rootProject.file('common/src/client/resources')
+}
+
+repositories { mavenCentral() }
+
+neoForge {
+    version = project.neoforge_version
+
+    runs {
+        client { client() }
+        server { server(); programArgument '--nogui' }
+    }
+
+    mods {
+        smartphone { sourceSet sourceSets.main }
+    }
+}
+
+dependencies {
+    compileOnly "de.maxhenkel.voicechat:voicechat-api:${voicechat_api_version}"
+
+    // Bundled inside the mod jar (see fabric/build.gradle).
+    implementation jarJar("org.xerial:sqlite-jdbc:${sqlite_version}")
+    implementation jarJar("org.jcodec:jcodec:${jcodec_version}")
+}
+
+processResources {
+    def props = [version: project.version]
+    inputs.properties props
+    filesMatching('META-INF/neoforge.mods.toml') { expand props }
+}

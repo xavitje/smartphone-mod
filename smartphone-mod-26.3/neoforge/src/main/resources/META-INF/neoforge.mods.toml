@@ -1,0 +1,38 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+
+[[mods]]
+modId = "smartphone"
+version = "${version}"
+displayName = "Smartphone Plus"
+authors = "Rafi"
+description = '''A modern in-game smartphone: messages, video calls, Blockgram, bank, jobs, marketplace, map, camera and more, plus an ATM, a storage network, parkour and security cameras. The server is always the authority.'''
+iconFile = "assets/smartphone/icon.png"
+
+[[mixins]]
+config = "smartphone.mixins.json"
+
+[[mixins]]
+config = "smartphone.client.mixins.json"
+
+[[dependencies.smartphone]]
+modId = "neoforge"
+type = "required"
+versionRange = "[26.4,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.smartphone]]
+modId = "minecraft"
+type = "required"
+versionRange = "[26.4,26.5)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.smartphone]]
+modId = "voicechat"
+type = "optional"
+versionRange = "*"
+ordering = "AFTER"
+side = "BOTH"

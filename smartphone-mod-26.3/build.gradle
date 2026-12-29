@@ -1,78 +1,40 @@
-plugins {
-    id 'net.fabricmc.fabric-loom' version "${loom_version}"
-    id 'maven-publish'
-}
+// Shared settings for both loader projects. Each loader adds the source folders of common/ itself.
+subprojects {
+    version = rootProject.version
+    group = rootProject.group
 
-base {
-    archivesName = 'smartphone'
-}
-
-repositories {
-    mavenCentral()
-    maven { url = 'https://maven.maxhenkel.de/repository/public' } // Simple Voice Chat API (optional, for call sound)
-}
-
-loom {
-    // Client code (screens, rendering) lives in src/client and is never loaded on a dedicated server.
-    splitEnvironmentSourceSets()
-
-    mods {
-        "smartphone" {
-            sourceSet sourceSets.main
-            sourceSet sourceSets.client
+    repositories {
+        maven { // Simple Voice Chat API (optional, for call sound)
+            url = 'https://maven.maxhenkel.de/repository/public'
+            content { includeGroupAndSubgroups 'de.maxhenkel' }
         }
     }
-}
 
-dependencies {
-    minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
-    compileOnly "de.maxhenkel.voicechat:voicechat-api:${project.voicechat_api_version}"
-
-    // Server-side storage, bundled inside the mod jar (jar-in-jar).
-    implementation "org.xerial:sqlite-jdbc:${project.sqlite_version}"
-    include "org.xerial:sqlite-jdbc:${project.sqlite_version}"
-
-    // MP4 export of CCTV clips (pure Java H.264 encoder), client side.
-    implementation "org.jcodec:jcodec:0.2.5"
-    include "org.jcodec:jcodec:0.2.5"
-}
-
-processResources {
-    def version = project.version
-    inputs.property "version", version
-    filesMatching("fabric.mod.json") {
-        expand "version": version
+    plugins.withType(JavaPlugin).configureEach {
+        java {
+            toolchain.languageVersion = JavaLanguageVersion.of(25)
+        }
+        tasks.withType(JavaCompile).configureEach {
+            options.release = 25
+            options.encoding = 'UTF-8'
+        }
+        tasks.named('jar') {
+            from(rootProject.file('LICENSE')) { rename { 'LICENSE_smartphone' } }
+        }
     }
-}
-
-tasks.withType(JavaCompile).configureEach {
-    it.options.release = 25
-    it.options.encoding = 'UTF-8'
-}
-
-java {
-    withSourcesJar()
-    sourceCompatibility = JavaVersion.VERSION_25
-    targetCompatibility = JavaVersion.VERSION_25
-}
-
-jar {
-    def projectName = project.name
-    inputs.property "projectName", projectName
-    from("LICENSE") {
-        rename { "${it}_$projectName" }
+    afterEvaluate { // after the loader's plugin has added its own step that puts the libraries in the jar
+        tasks.named('jar') { doLast { slimSqlite(archiveFile.get().asFile) } }
     }
 }
 
 // sqlite-jdbc ships native libraries for 24 platforms (Android, FreeBSD, ppc64, riscv…), about 9 MB of the jar.
 // After the jar is built, strip the nested sqlite jar down to the platforms Minecraft actually runs on:
 // Windows, macOS and Linux (glibc and musl) on x86_64 and arm64.
-def keptNatives = ['Windows/x86_64', 'Windows/aarch64', 'Mac/x86_64', 'Mac/aarch64',
+ext.keptNatives = ['Windows/x86_64', 'Windows/aarch64', 'Mac/x86_64', 'Mac/aarch64',
                    'Linux/x86_64', 'Linux/aarch64', 'Linux-Musl/x86_64', 'Linux-Musl/aarch64']
 
-static byte[] slimNestedJar(byte[] nested, List<String> kept) {
+def slimNestedJar(byte[] nested) {
+    def kept = keptNatives
     def out = new ByteArrayOutputStream()
     new java.util.zip.ZipInputStream(new ByteArrayInputStream(nested)).withCloseable { zin ->
         new java.util.zip.ZipOutputStream(out).withCloseable { zout ->
@@ -92,34 +54,21 @@ static byte[] slimNestedJar(byte[] nested, List<String> kept) {
     return out.toByteArray()
 }
 
-jar {
-    doLast {
-        def file = archiveFile.get().asFile
-        def tmp = new File(file.parentFile, file.name + '.tmp')
-        new java.util.zip.ZipFile(file).withCloseable { zf ->
-            new java.util.zip.ZipOutputStream(new FileOutputStream(tmp)).withCloseable { zout ->
-                zf.entries().each { e ->
-                    byte[] data = zf.getInputStream(e).readAllBytes()
-                    if (e.name.startsWith('META-INF/jars/sqlite-jdbc')) data = slimNestedJar(data, keptNatives)
-                    def ne = new java.util.zip.ZipEntry(e.name)
-                    ne.time = e.time
-                    zout.putNextEntry(ne)
-                    zout.write(data)
-                    zout.closeEntry()
-                }
+def slimSqlite(File file) {
+    def tmp = new File(file.parentFile, file.name + '.tmp')
+    new java.util.zip.ZipFile(file).withCloseable { zf ->
+        new java.util.zip.ZipOutputStream(new FileOutputStream(tmp)).withCloseable { zout ->
+            zf.entries().each { e ->
+                byte[] data = zf.getInputStream(e).readAllBytes()
+                if (e.name ==~ 'META-INF/(jars|jarjar)/sqlite-jdbc.*') data = slimNestedJar(data)
+                def ne = new java.util.zip.ZipEntry(e.name)
+                ne.time = e.time
+                zout.putNextEntry(ne)
+                zout.write(data)
+                zout.closeEntry()
             }
         }
-        file.delete()
-        tmp.renameTo(file)
     }
+    file.delete()
+    tmp.renameTo(file)
 }
-
-// ./gradlew jobCheck: self-check for the money in the Jobs app
-tasks.register('jobCheck', JavaExec) {
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'nl.smartphonemod.server.JobCheck'
-}
-
-// src/test only holds that self-check, no JUnit tests: "build" runs it instead.
-tasks.named('test') { enabled = false }
-tasks.named('check') { dependsOn 'jobCheck' }

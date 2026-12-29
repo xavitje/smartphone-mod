@@ -1,13 +1,14 @@
 pluginManagement {
-	repositories {
-		maven {
-			name = 'Fabric'
-			url = 'https://maven.fabricmc.net/'
-		}
-		mavenCentral()
-		gradlePluginPortal()
-	}
+    repositories {
+        maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
+        maven { name = 'NeoForged'; url = 'https://maven.neoforged.net/releases' }
+        gradlePluginPortal()
+        mavenCentral()
+    }
 }
 
-// Should match your modid
 rootProject.name = 'smartphone'
+
+// The mod lives once in common/ and is compiled into both loader jars. fabric/ and neoforge/ only hold the entry points.
+include 'fabric'
+include 'neoforge'
